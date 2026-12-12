@@ -1,4 +1,8 @@
-from pydantic import BaseModel
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Confidence = Literal["high", "medium", "low"]
 
 
 class Posting(BaseModel):
@@ -33,3 +37,59 @@ class Posting(BaseModel):
             url=raw.get("redirect_url"),
             snippet=raw.get("description") or "",
         )
+
+
+class Request(BaseModel):
+    role: str | None = Field(description="the job being hired for, in plain words, e.g. 'backend engineer'")
+    location: str | None = Field(description="city or region as the user means it, null if not given")
+    country: str | None = Field(description="two letter adzuna country code for the location, null if unknown")
+    seniority: str | None = Field(description="junior, mid, senior, lead etc. if stated")
+    work_mode: Literal["remote", "hybrid", "onsite"] | None = Field(description="only if stated")
+    currency: str | None = Field(description="three letter currency code if the user asked for one")
+    questions: list[str] = Field(description="1 to 3 short questions when the request is too ambiguous to search, else empty")
+    assumptions: list[str] = Field(description="anything you filled in yourself instead of asking")
+
+
+class Plan(BaseModel):
+    titles: list[str] = Field(description="2 to 4 job titles employers actually post for this role")
+    where: str | None = Field(description="place to search in, null for the whole country")
+    country: str
+    max_days_old: int = Field(description="how far back to look, in days")
+    target: int = Field(description="postings to aim for")
+
+
+class Insight(BaseModel):
+    finding: str
+    confidence: Confidence
+    postings: int
+
+
+class Recommendation(BaseModel):
+    title: str
+    salary_low: int | None
+    salary_high: int | None
+    skills: list[str]
+
+
+class Outlook(BaseModel):
+    label: Literal["Favourable", "Competitive", "Hard to fill"]
+    reason: str
+
+
+class RunNotes(BaseModel):
+    questions: list[dict[str, str]]
+    searches: list[str]
+    postings_fetched: int
+    postings_analysed: int
+    assumptions: list[str]
+
+
+class Brief(BaseModel):
+    role: str
+    location: str
+    currency: str
+    summary: str
+    insights: list[Insight]
+    recommendation: Recommendation
+    outlook: Outlook
+    notes: RunNotes
