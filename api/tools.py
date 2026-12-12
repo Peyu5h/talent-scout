@@ -4,9 +4,13 @@ import json
 import os
 import time
 from pathlib import Path
+from typing import Annotated
 
 import httpx
 from dotenv import load_dotenv
+from langchain_core.tools import tool
+
+from api.models import Posting
 
 load_dotenv()
 
@@ -59,3 +63,29 @@ async def search(country: str, page: int = 1, **params) -> dict:
             error = "adzuna rate limit hit" if r.status_code == 429 else f"adzuna returned {r.status_code}"
         await asyncio.sleep(2**attempt)
     raise AdzunaError(error)
+
+
+@tool(response_format="content_and_artifact")
+async def search_jobs(
+    title: Annotated[str, "job title to look for, e.g. 'data engineer'"],
+    country: Annotated[str, "two letter adzuna country code, e.g. gb, us, in"],
+    where: Annotated[str | None, "city, region or postcode, leave empty for the whole country"] = None,
+    page: Annotated[int, "results page, 50 postings per page"] = 1,
+    max_days_old: Annotated[int, "only postings newer than this many days"] = 30,
+    title_only: Annotated[bool, "true matches the title only, false also matches descriptions"] = True,
+):
+    """Search live job postings on Adzuna for one title and location."""
+    country = {"uk": "gb", "usa": "us"}.get(country.lower().strip(), country.lower().strip())
+    if country not in CURRENCY:
+        return f"error: adzuna does not cover '{country}', use one of {', '.join(CURRENCY)}", {}
+
+    match = {"title_only": title} if title_only else {"what": title}
+    try:
+        data = await search(country, page, **match, where=where, max_days_old=max_days_old)
+    except AdzunaError as e:
+        return f"error: {e}", {}
+
+    postings = [Posting.from_adzuna(r) for r in data.get("results", [])]
+    total = data.get("count", 0)
+    summary = f"page {page}: {len(postings)} postings, {total} matching in total"
+    return summary, {"total": total, "postings": postings}
