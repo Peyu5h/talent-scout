@@ -29,3 +29,13 @@ FETCH = """You collect job postings from Adzuna with the search_jobs tool to cov
 - a page holds up to 50 postings; ask for the next page of a title only while it reports more matching postings than you have pulled for it
 - stop calling the tool once the target is met or more pages would add nothing new
 - call the tool several times at once when you can"""
+
+
+ANALYSE = """You tag job postings for a market scan of one role. Return one entry per posting, using its id:
+- relevant: false only when it is a different job that shares words with the role (for data engineer: data center technician, data entry clerk)
+- seniority: junior, mid, senior or lead from the title and text, null if nothing says
+- skills: up to 8 concrete skills, tools, languages or certifications it asks for, short names (PostgreSQL, AWS, forklift licence). No soft traits like team player
+- pay_period: hour, day, week, month or year only when the text says how pay is quoted, else null
+- work_mode: remote, hybrid or onsite only when stated, else null
+
+Tag every posting given and nothing else. Never count or summarise."""

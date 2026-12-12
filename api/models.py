@@ -59,6 +59,19 @@ class Plan(BaseModel):
     title_only: bool = Field(description="true to match job titles only, which keeps results on topic")
 
 
+class Tag(BaseModel):
+    id: str
+    relevant: bool = Field(description="false when the posting is a different job that only shares words with the role")
+    seniority: Literal["junior", "mid", "senior", "lead"] | None = Field(description="from the title and text, null if nothing says")
+    skills: list[str] = Field(description="up to 8 concrete skills, tools, languages or certifications the posting asks for")
+    pay_period: Literal["hour", "day", "week", "month", "year"] | None = Field(description="only if the text says how pay is quoted")
+    work_mode: Literal["remote", "hybrid", "onsite"] | None = Field(description="only if stated")
+
+
+class Tags(BaseModel):
+    postings: list[Tag]
+
+
 class Insight(BaseModel):
     finding: str
     confidence: Confidence

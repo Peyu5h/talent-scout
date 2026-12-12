@@ -4,7 +4,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from statistics import median, quantiles
 
-from api.models import Posting
+from api.models import Posting, Tag
 
 # pay quoted per hour, day, week or month, scaled to a year
 PER_YEAR = {"month": 12, "week": 52, "day": 260, "hour": 2080}
@@ -85,7 +85,7 @@ def midpoint(p: Posting) -> float | None:
     return sum(pay) / len(pay) if pay else None
 
 
-def band(postings: list[Posting]) -> dict | None:
+def band(postings: list[Posting], periods: dict[str, str] | None = None) -> dict | None:
     raw = [(p.id, midpoint(p)) for p in postings]
     raw = [(i, m) for i, m in raw if m]
     if not raw:
@@ -96,9 +96,11 @@ def band(postings: list[Posting]) -> dict | None:
     typical *= PER_YEAR["hour"] if typical < 500 else 1
     yearly, rescaled = [], Counter()
     for i, m in raw:
-        # 8x under the norm cannot be a yearly salary, pick the period that lands closest
+        # 8x under the norm cannot be a yearly salary: take the period the ad states, else the one that lands closest
         if m < typical / 8:
-            period = min(PER_YEAR, key=lambda k: abs(math.log(m * PER_YEAR[k] / typical)))
+            period = (periods or {}).get(i)
+            if period not in PER_YEAR:
+                period = min(PER_YEAR, key=lambda k: abs(math.log(m * PER_YEAR[k] / typical)))
             m *= PER_YEAR[period]
             rescaled[period] += 1
         yearly.append((i, m))
@@ -121,7 +123,7 @@ def band(postings: list[Posting]) -> dict | None:
     }
 
 
-def salary(postings: list[Posting], currency: str) -> dict:
+def salary(postings: list[Posting], currency: str, periods: dict[str, str] | None = None) -> dict:
     # adzuna fills gaps with its own model; those are kept apart from what employers wrote
     advertised = [p for p in postings if midpoint(p) and not p.salary_predicted]
     estimated = [p for p in postings if midpoint(p) and p.salary_predicted]
@@ -130,7 +132,7 @@ def salary(postings: list[Posting], currency: str) -> dict:
         "period": "year",
         "disclosed": len(advertised),
         "disclosed_share": round(len(advertised) / len(postings), 2) if postings else 0,
-        "advertised": band(advertised),
+        "advertised": band(advertised, periods),
         "estimated": band(estimated),
     }
 
@@ -178,12 +180,19 @@ def skills(tagged: dict[str, list[str]], top: int = 15) -> list[dict]:
     ]
 
 
-def summarize(postings: list[Posting], tagged: dict[str, list[str]], currency: str, now: datetime | None = None) -> dict:
+def summarize(postings: list[Posting], tags: dict[str, Tag], currency: str, now: datetime | None = None) -> dict:
+    tagged = [tags[p.id] for p in postings if p.id in tags]
+    # the model reads years of experience and roman numerals, the title regex is the backup
+    seniority = {t.id: t.seniority for t in tagged if t.seniority}
     return {
         "postings": len(postings),
-        "levels": dict(Counter(level(p.title) for p in postings).most_common()),
+        "tagged": len(tagged),
+        "levels": dict(Counter(seniority.get(p.id) or level(p.title) for p in postings).most_common()),
+        "work_mode": dict(Counter(t.work_mode for t in tagged if t.work_mode).most_common()),
         "recency": recency(postings, now),
         "employers": employers(postings),
-        "salary": salary(postings, currency),
-        "skills": skills(tagged),
+        "salary": salary(postings, currency, {t.id: t.pay_period for t in tagged if t.pay_period}),
+        # adzuna cuts descriptions at 500 characters, so shares are out of the postings that list any skill
+        "with_skills": sum(bool(t.skills) for t in tagged),
+        "skills": skills({t.id: t.skills for t in tagged if t.skills}),
     }

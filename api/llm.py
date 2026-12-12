@@ -40,8 +40,10 @@ def fallback(runnables):
     return first.with_fallbacks(rest) if rest else first
 
 
-def structured(schema):
-    return fallback([m.with_structured_output(schema, method="json_schema", strict=True) for m in models])
+def structured(schema, lead=0):
+    # lead rotates which provider goes first so parallel batches spread across both
+    order = models[lead % len(models):] + models[:lead % len(models)]
+    return fallback([m.with_structured_output(schema, method="json_schema", strict=True) for m in order])
 
 
 def with_tools(tools):

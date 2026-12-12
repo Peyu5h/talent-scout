@@ -4,18 +4,21 @@ from operator import add
 from typing import Annotated, TypedDict
 
 from langgraph.graph import END, START, StateGraph
-from langgraph.types import interrupt
+from langgraph.types import Send, interrupt
 from pydantic import ValidationError
 
 from api.llm import structured, with_tools
-from api.models import Plan, Posting, Request
-from api.prompts import FETCH, INTAKE, LAST_ROUND, PLAN
+from api.models import Plan, Posting, Request, Tag, Tags
+from api.prompts import ANALYSE, FETCH, INTAKE, LAST_ROUND, PLAN
+from api.stats import summarize
 from api.tools import CURRENCY, PAGE_SIZE, country_code, search_jobs
 
 MAX_ROUNDS = 2
 MIN_POSTINGS = 30  # below this no finding can be high confidence
 MAX_RETRIES = 2
 MAX_CALLS = 6  # adzuna searches per fetch round
+BATCH = 25  # postings per analyse call, sized for groq's 8k tokens a minute
+PARALLEL = 4  # analyse workers running at once
 # one word roles that split into very different markets
 BROAD = {"engineer", "developer", "analyst", "designer", "manager", "consultant", "technician", "specialist", "scientist", "architect"}
 
@@ -32,7 +35,15 @@ class State(TypedDict, total=False):
     searches: Annotated[list[str], add]  # every search made, for the run notes
     attempts: int  # fetch rounds so far
     failed: str  # set when a whole fetch round got only errors
+    tags: Annotated[list[Tag], add]  # per posting tags from the analyse workers, merged across batches
+    stats: dict  # counts, pay bands and skills worked out in code from postings and tags
     notes: Annotated[list[str], add]  # what each node decided, becomes the run notes
+
+
+class Batch(TypedDict):
+    role: str
+    index: int
+    postings: list[Posting]
 
 
 async def intake(state: State):
@@ -182,6 +193,38 @@ async def fetch(state: State):
     return update
 
 
+async def analyse(batch: Batch):
+    ids = {p.id for p in batch["postings"]}
+    text = "\n\n".join(f"[{p.id}] {p.title} | {p.company or 'unknown'} | {p.location or ''}\n{p.snippet}" for p in batch["postings"])
+    n = batch["index"] + 1
+    try:
+        out = await structured(Tags, lead=batch["index"]).ainvoke([("system", ANALYSE), ("human", f"Role: {batch['role']}\n\n{text}")])
+    except Exception as e:
+        # one bad batch should not sink the run, its postings still count for volume and pay
+        return {"notes": [f"batch {n} could not be tagged ({e.__class__.__name__}), skills leave out its {len(ids)} postings"]}
+    tags = list({t.id: t for t in out.postings if t.id in ids}.values())
+    return {"tags": tags, "notes": [f"batch {n}: tagged {len(tags)} of {len(ids)} postings"]}
+
+
+def aggregate(state: State):
+    postings = state.get("postings", [])
+    tags = {t.id: t for t in state.get("tags", [])}
+    off = {i for i, t in tags.items() if not t.relevant}
+    kept = [p for p in postings if p.id not in off]
+    notes = []
+    if postings and not kept:
+        kept = postings
+        notes.append("every posting looked off topic, kept them all rather than report nothing")
+    elif off:
+        examples = list(dict.fromkeys(p.title for p in postings if p.id in off))[:3]
+        notes.append(f"left out {len(off)} off topic postings, e.g. {', '.join(examples)}")
+
+    stats = summarize(kept, tags, CURRENCY[state["plan"].country])
+    pay = stats["salary"]
+    notes.append(f"{len(kept)} postings analysed, {stats['tagged']} tagged, {pay['disclosed']} show advertised pay")
+    return {"stats": stats, "notes": notes}
+
+
 def broaden(state: State):
     p = state["plan"].model_copy()
     if state["attempts"] == 1:
@@ -206,9 +249,13 @@ def wants_review(state: State):
 
 
 def enough_postings(state: State):
-    if state.get("failed") or len(state["postings"]) >= MIN_POSTINGS or state["attempts"] > MAX_RETRIES:
-        return END
-    return "broaden"
+    postings = state["postings"]
+    if not state.get("failed") and len(postings) < MIN_POSTINGS and state["attempts"] <= MAX_RETRIES:
+        return "broaden"
+    # one analyse worker per batch, side by side; with nothing to analyse go straight to the numbers
+    role = state["request"].role
+    batches = [postings[i:i + BATCH] for i in range(0, len(postings), BATCH)]
+    return [Send("analyse", {"role": role, "index": i, "postings": b}) for i, b in enumerate(batches)] or "aggregate"
 
 
 def build(checkpointer=None, store=None):
@@ -219,11 +266,15 @@ def build(checkpointer=None, store=None):
     g.add_node(review)
     g.add_node(fetch)
     g.add_node(broaden)
+    g.add_node(analyse)
+    g.add_node(aggregate)
     g.add_edge(START, "intake")
     g.add_conditional_edges("intake", needs_answers, ["clarify", "plan"])
     g.add_edge("clarify", "intake")
     g.add_conditional_edges("plan", wants_review, ["review", "fetch"])
     g.add_edge("review", "fetch")
-    g.add_conditional_edges("fetch", enough_postings, ["broaden", END])
+    g.add_conditional_edges("fetch", enough_postings, ["broaden", "analyse", "aggregate"])
     g.add_edge("broaden", "fetch")
-    return g.compile(checkpointer=checkpointer, store=store)
+    g.add_edge("analyse", "aggregate")
+    g.add_edge("aggregate", END)
+    return g.compile(checkpointer=checkpointer, store=store).with_config(max_concurrency=PARALLEL)
