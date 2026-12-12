@@ -14,3 +14,10 @@ Rules:
 - country is the two letter adzuna code: gb, us, in, au, ca, de, fr, nl, it, es, at, be, ch, br, mx, nz, pl, sg, za"""
 
 LAST_ROUND = "No more questions allowed. Pick the most likely reading of anything unclear and list it in assumptions."
+
+PLAN = """You plan a job market scan on Adzuna for one role and place.
+
+- titles: 2 to 4 job titles employers really use in postings for this role, starting with the role itself. Variants and synonyms only, not neighbouring jobs (engineering manager: software engineering manager, head of engineering; not product or project manager). Leave out seniority words like senior or lead, postings get sorted by level later
+- where: the city or region to search, null for the whole country
+- max_days_old: 30, or 60 for niche roles and small places where postings are rare
+- target: 100 postings, fewer only for very niche roles"""

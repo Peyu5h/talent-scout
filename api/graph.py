@@ -3,10 +3,11 @@ from typing import Annotated, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
+from pydantic import ValidationError
 
 from api.llm import structured
-from api.models import Request
-from api.prompts import INTAKE, LAST_ROUND
+from api.models import Plan, Request
+from api.prompts import INTAKE, LAST_ROUND, PLAN
 from api.tools import CURRENCY
 
 MAX_ROUNDS = 2
@@ -14,9 +15,11 @@ MAX_ROUNDS = 2
 
 class State(TypedDict, total=False):
     text: str  # the hiring request as typed
+    review: bool  # pause so the user can approve or edit the plan
     request: Request  # parsed request, rewritten after every answer
     rounds: int  # clarify rounds so far
     qa: Annotated[list[dict], add]  # questions asked and answers given
+    plan: Plan  # what to search for
     notes: Annotated[list[str], add]  # what each node decided, becomes the run notes
 
 
@@ -58,15 +61,53 @@ def clarify(state: State):
     }
 
 
+def tidy(plan: Plan) -> Plan:
+    plan.titles = list(dict.fromkeys(t.strip().lower() for t in plan.titles if t.strip()))[:4]
+    plan.max_days_old = min(max(plan.max_days_old, 7), 90)
+    plan.target = min(max(plan.target, 30), 300)
+    return plan
+
+
+async def plan(state: State):
+    req = state["request"]
+    draft = await structured(Plan).ainvoke([("system", PLAN), ("human", req.model_dump_json(exclude={"questions"}))])
+    draft.country = req.country
+    p = tidy(draft)
+    p.titles = p.titles or [req.role.lower()]
+    note = f"plan: {', '.join(p.titles)} in {p.where or p.country}, last {p.max_days_old} days, aiming for {p.target}"
+    return {"plan": p, "notes": [note]}
+
+
+def review(state: State):
+    reply = interrupt({"type": "plan", "plan": state["plan"].model_dump()})
+    if not isinstance(reply, dict):
+        return {"notes": ["plan approved"]}
+    try:
+        edited = tidy(Plan.model_validate(state["plan"].model_dump() | reply))
+    except ValidationError:
+        edited = None
+    if not edited or not edited.titles or edited.country not in CURRENCY:
+        return {"notes": ["plan edit was not usable, kept the original"]}
+    return {"plan": edited, "notes": [f"plan edited: {', '.join(edited.titles)} in {edited.where or edited.country}"]}
+
+
 def needs_answers(state: State):
-    return "clarify" if state["request"].questions else END
+    return "clarify" if state["request"].questions else "plan"
+
+
+def wants_review(state: State):
+    return "review" if state.get("review") else END
 
 
 def build(checkpointer=None, store=None):
     g = StateGraph(State)
     g.add_node(intake)
     g.add_node(clarify)
+    g.add_node(plan)
+    g.add_node(review)
     g.add_edge(START, "intake")
-    g.add_conditional_edges("intake", needs_answers, ["clarify", END])
+    g.add_conditional_edges("intake", needs_answers, ["clarify", "plan"])
     g.add_edge("clarify", "intake")
+    g.add_conditional_edges("plan", wants_review, ["review", END])
+    g.add_edge("review", END)
     return g.compile(checkpointer=checkpointer, store=store)
