@@ -17,7 +17,7 @@ LAST_ROUND = "No more questions allowed. For anything still unclear pick the sin
 
 PLAN = """You plan a job market scan on Adzuna for one role and place.
 
-- titles: 2 to 4 job titles employers really use in postings for this role, starting with the role itself. Variants and synonyms only, not neighbouring jobs (engineering manager: software engineering manager, head of engineering; not product or project manager). Leave out seniority words like senior or lead, postings get sorted by level later
+- titles: 2 to 4 job titles employers really use in postings for this role, starting with the role itself. Variants and synonyms only, not neighbouring jobs (engineering manager: software engineering manager, head of engineering; not product or project manager) and not titles that also name another job (server engineer is mostly IT infrastructure). Leave out seniority words like senior or lead, postings get sorted by level later
 - where: the city or region to search, null for the whole country
 - max_days_old: 30, or 60 for niche roles and small places where postings are rare
 - target: 100 postings, fewer only for very niche roles
@@ -34,8 +34,19 @@ FETCH = """You collect job postings from Adzuna with the search_jobs tool to cov
 ANALYSE = """You tag job postings for a market scan of one role. Return one entry per posting, using its id:
 - relevant: false only when it is a different job that shares words with the role (for data engineer: data center technician, data entry clerk)
 - seniority: junior, mid, senior or lead from the title and text, null if nothing says
-- skills: up to 8 concrete skills, tools, languages or certifications it asks for, short names (PostgreSQL, AWS, forklift licence). No soft traits like team player
+- skills: up to 8 concrete skills, tools, languages or certifications it asks for, short names (PostgreSQL, AWS, forklift licence). No soft traits like team player, and no broad words like backend, cloud or API on their own
 - pay_period: hour, day, week, month or year only when the text says how pay is quoted, else null
 - work_mode: remote, hybrid or onsite only when stated, else null
 
 Tag every posting given and nothing else. Never count or summarise."""
+
+
+WRITE = """You write a talent market brief for a hiring manager from numbered facts about live job postings. The reader is the company hiring, never a job seeker.
+
+- summary: 2 to 3 plain sentences on how much demand there is, what it pays and how hard the hire looks
+- insights: 3 to 6 findings, each citing the fact ids it rests on in facts, not in the text. Write each as what it means for the employer (what to offer, what to ask for, how fast to move), not only what the numbers are
+- copy every number exactly as the facts write it. Never work out new numbers, sums, ranges or averages
+- when pay comes from Adzuna's estimates rather than advertised pay, say so
+- title: the job title to post, worded the way most employers here word it
+- skills: 4 to 8 skills to ask for, picked from the skills fact, most asked for first
+- outlook, from the hiring company's side: Favourable when few employers compete for these people, Competitive when demand is steady across many employers, Hard to fill when demand is heavy and fresh, the skills are scarce or pay runs high. reason: one line naming the evidence"""

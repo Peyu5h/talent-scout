@@ -8,9 +8,10 @@ from langgraph.types import Send, interrupt
 from pydantic import ValidationError
 
 from api.llm import structured, with_tools
-from api.models import Plan, Posting, Request, Tag, Tags
+from api.brief import assumptions, compose
+from api.models import Brief, Plan, Posting, Request, RunNotes, Tag, Tags
 from api.prompts import ANALYSE, FETCH, INTAKE, LAST_ROUND, PLAN
-from api.stats import summarize
+from api.stats import GENERIC, level, skill_key, summarize
 from api.tools import CURRENCY, PAGE_SIZE, country_code, search_jobs
 
 MAX_ROUNDS = 2
@@ -37,6 +38,7 @@ class State(TypedDict, total=False):
     failed: str  # set when a whole fetch round got only errors
     tags: Annotated[list[Tag], add]  # per posting tags from the analyse workers, merged across batches
     stats: dict  # counts, pay bands and skills worked out in code from postings and tags
+    brief: Brief  # the finished brief
     notes: Annotated[list[str], add]  # what each node decided, becomes the run notes
 
 
@@ -193,17 +195,42 @@ async def fetch(state: State):
     return update
 
 
+def tidy_tag(t: Tag, noise: set[str]) -> Tag:
+    period = (t.pay_period or "").lower()
+    period = {"hourly": "hour", "daily": "day", "weekly": "week", "monthly": "month", "annual": "year", "yearly": "year"}.get(period, period)
+    mode = (t.work_mode or "").lower().replace("-", "")
+    return t.model_copy(update={
+        "skills": [x for x in t.skills if skill_key(x) not in noise],
+        "seniority": level(t.seniority) if t.seniority else None,
+        "pay_period": period if period in ("hour", "day", "week", "month", "year") else None,
+        "work_mode": mode if mode in ("remote", "hybrid", "onsite") else None,
+    })
+
+
 async def analyse(batch: Batch):
-    ids = {p.id for p in batch["postings"]}
-    text = "\n\n".join(f"[{p.id}] {p.title} | {p.company or 'unknown'} | {p.location or ''}\n{p.snippet}" for p in batch["postings"])
-    n = batch["index"] + 1
-    try:
-        out = await structured(Tags, lead=batch["index"]).ainvoke([("system", ANALYSE), ("human", f"Role: {batch['role']}\n\n{text}")])
-    except Exception as e:
-        # one bad batch should not sink the run, its postings still count for volume and pay
-        return {"notes": [f"batch {n} could not be tagged ({e.__class__.__name__}), skills leave out its {len(ids)} postings"]}
-    tags = list({t.id: t for t in out.postings if t.id in ids}.values())
-    return {"tags": tags, "notes": [f"batch {n}: tagged {len(tags)} of {len(ids)} postings"]}
+    todo = {p.id: p for p in batch["postings"]}
+    tags, error, tries = [], None, 0
+    noise = GENERIC | {skill_key(w) for w in batch["role"].split()}  # "backend" is not a skill for a backend engineer
+    # models sometimes stop part way through a list, so ask again for whatever is missing, starting on the other provider
+    while todo and tries < 3:
+        text = "\n\n".join(f"[{p.id}] {p.title} | {p.company or 'unknown'} | {p.location or ''}\n{p.snippet}" for p in todo.values())
+        try:
+            out = await structured(Tags, lead=batch["index"] + tries).ainvoke([("system", ANALYSE), ("human", f"Role: {batch['role']}\n\n{text}")])
+        except Exception as e:
+            out, error = Tags(postings=[]), e.__class__.__name__
+        tries += 1
+        for t in out.postings:
+            if t.id in todo:
+                tags.append(tidy_tag(t, noise))
+                del todo[t.id]
+
+    note = f"batch {batch['index'] + 1}: tagged {len(tags)} of {len(batch['postings'])} postings"
+    if tries > 1:
+        note += f" in {tries} tries"
+    if todo:
+        # the rest still count for volume and pay, only skills and seniority leave them out
+        note += f", {len(todo)} left untagged" + (f" ({error})" if error else "")
+    return {"tags": tags, "notes": [note]}
 
 
 def aggregate(state: State):
@@ -219,10 +246,28 @@ def aggregate(state: State):
         examples = list(dict.fromkeys(p.title for p in postings if p.id in off))[:3]
         notes.append(f"left out {len(off)} off topic postings, e.g. {', '.join(examples)}")
 
-    stats = summarize(kept, tags, CURRENCY[state["plan"].country])
+    req = state["request"]
+    stats = summarize(kept, tags, CURRENCY[state["plan"].country], level(req.seniority) if req.seniority else None)
     pay = stats["salary"]
     notes.append(f"{len(kept)} postings analysed, {stats['tagged']} tagged, {pay['disclosed']} show advertised pay")
     return {"stats": stats, "notes": notes}
+
+
+async def write(state: State):
+    req, plan, stats = state["request"], state["plan"], state["stats"]
+    role = f"{req.seniority} {req.role}" if req.seniority else req.role
+    area = (plan.where.title() if plan.where.islower() else plan.where) if plan.where else f"all of {plan.country.upper()}"
+    notes = RunNotes(
+        questions=state.get("qa", []),
+        searches=state.get("searches", []),
+        postings_fetched=len(state.get("postings", [])),
+        postings_analysed=stats["postings"],
+        assumptions=[*req.assumptions, *assumptions(stats, req.currency)],
+        decisions=list(state.get("notes", [])),
+    )
+    seen = len(notes.decisions)
+    brief = await compose(stats, state.get("total", 0), role, req.location or area, area, req.seniority, notes)
+    return {"brief": brief, "notes": [*brief.notes.decisions[seen:], f"brief written: {brief.outlook.label}, {len(brief.insights)} insights"]}
 
 
 def broaden(state: State):
@@ -268,6 +313,7 @@ def build(checkpointer=None, store=None):
     g.add_node(broaden)
     g.add_node(analyse)
     g.add_node(aggregate)
+    g.add_node(write)
     g.add_edge(START, "intake")
     g.add_conditional_edges("intake", needs_answers, ["clarify", "plan"])
     g.add_edge("clarify", "intake")
@@ -276,5 +322,6 @@ def build(checkpointer=None, store=None):
     g.add_conditional_edges("fetch", enough_postings, ["broaden", "analyse", "aggregate"])
     g.add_edge("broaden", "fetch")
     g.add_edge("analyse", "aggregate")
-    g.add_edge("aggregate", END)
+    g.add_edge("aggregate", "write")
+    g.add_edge("write", END)
     return g.compile(checkpointer=checkpointer, store=store).with_config(max_concurrency=PARALLEL)

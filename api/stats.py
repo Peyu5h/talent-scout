@@ -58,6 +58,10 @@ SKILLS = {
 }
 
 
+# too broad to tell candidates apart
+GENERIC = {"cloud", "api", "apis", "software", "engineering", "development", "programming", "coding", "technology", "it", "degree"}
+
+
 def skill_key(name: str) -> str:
     key = re.sub(r"[^a-z0-9+#]", "", name.lower())
     return key.removesuffix("skills").removesuffix("skill") or key
@@ -67,7 +71,8 @@ ALIAS = {skill_key(v): name for name, variants in SKILLS.items() for v in [name,
 
 
 def canonical(name: str) -> str:
-    return ALIAS.get(skill_key(name), " ".join(name.split()))
+    name = " ".join(name.split())
+    return ALIAS.get(skill_key(name)) or (name[:1].upper() + name[1:] if name.islower() else name)
 
 
 def confidence(n: int, estimate_only: bool = False) -> str:
@@ -125,14 +130,16 @@ def band(postings: list[Posting], periods: dict[str, str] | None = None) -> dict
 
 def salary(postings: list[Posting], currency: str, periods: dict[str, str] | None = None) -> dict:
     # adzuna fills gaps with its own model; those are kept apart from what employers wrote
-    advertised = [p for p in postings if midpoint(p) and not p.salary_predicted]
+    shown = [p for p in postings if midpoint(p) and not p.salary_predicted]
     estimated = [p for p in postings if midpoint(p) and p.salary_predicted]
+    # one employer posting the same job at the same pay ten times is one data point
+    distinct = list({((p.company or p.id).lower(), round(midpoint(p))): p for p in shown}.values())
     return {
         "currency": currency,
         "period": "year",
-        "disclosed": len(advertised),
-        "disclosed_share": round(len(advertised) / len(postings), 2) if postings else 0,
-        "advertised": band(advertised, periods),
+        "disclosed": len(shown),
+        "disclosed_share": round(len(shown) / len(postings), 2) if postings else 0,
+        "advertised": band(distinct, periods),
         "estimated": band(estimated),
     }
 
@@ -180,19 +187,25 @@ def skills(tagged: dict[str, list[str]], top: int = 15) -> list[dict]:
     ]
 
 
-def summarize(postings: list[Posting], tags: dict[str, Tag], currency: str, now: datetime | None = None) -> dict:
+def summarize(postings: list[Posting], tags: dict[str, Tag], currency: str, focus: str | None = None, now: datetime | None = None) -> dict:
     tagged = [tags[p.id] for p in postings if p.id in tags]
     # the model reads years of experience and roman numerals, the title regex is the backup
-    seniority = {t.id: t.seniority for t in tagged if t.seniority}
-    return {
+    seniority = {p.id: (tags[p.id].seniority if p.id in tags else None) or level(p.title) for p in postings}
+    periods = {t.id: t.pay_period for t in tagged if t.pay_period}
+    out = {
         "postings": len(postings),
         "tagged": len(tagged),
-        "levels": dict(Counter(seniority.get(p.id) or level(p.title) for p in postings).most_common()),
+        "levels": dict(Counter(seniority.values()).most_common()),
         "work_mode": dict(Counter(t.work_mode for t in tagged if t.work_mode).most_common()),
         "recency": recency(postings, now),
         "employers": employers(postings),
-        "salary": salary(postings, currency, {t.id: t.pay_period for t in tagged if t.pay_period}),
+        "salary": salary(postings, currency, periods),
         # adzuna cuts descriptions at 500 characters, so shares are out of the postings that list any skill
         "with_skills": sum(bool(t.skills) for t in tagged),
         "skills": skills({t.id: t.skills for t in tagged if t.skills}),
     }
+    if focus:
+        # pay for the level that was asked for, when the request named one
+        same = [p for p in postings if seniority[p.id] == focus]
+        out["focus"] = {"level": focus, "postings": len(same), "salary": salary(same, currency, periods)}
+    return out

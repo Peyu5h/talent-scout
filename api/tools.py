@@ -39,7 +39,8 @@ def country_code(value: str | None) -> str | None:
 
 
 async def search(country: str, page: int = 1, **params) -> dict:
-    params = {k: v for k, v in params.items() if v not in (None, "", False)}
+    # adzuna ignores case, so the cache should too
+    params = {k: v.lower().strip() if isinstance(v, str) else v for k, v in params.items() if v not in (None, "", False)}
     key = hashlib.sha1(json.dumps([country, page, params], sort_keys=True).encode()).hexdigest()
     cached = CACHE / f"{key}.json"
     if cached.exists() and time.time() - cached.stat().st_mtime < CACHE_TTL:

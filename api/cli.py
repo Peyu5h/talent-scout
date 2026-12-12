@@ -5,6 +5,7 @@ import uuid
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
+from api.brief import markdown
 from api.graph import build
 
 
@@ -22,6 +23,7 @@ async def main():
     ap = argparse.ArgumentParser(description="talent market scout")
     ap.add_argument("request", help='e.g. "senior data engineer in austin"')
     ap.add_argument("--review", action="store_true", help="approve the search plan before fetching")
+    ap.add_argument("--json", metavar="FILE", help="also save the brief as json")
     args = ap.parse_args()
 
     graph = build(InMemorySaver())
@@ -37,6 +39,12 @@ async def main():
         if not state.interrupts:
             break
         payload = Command(resume=answer(state.interrupts[0].value))
+
+    brief = state.values["brief"]
+    print("\n" + markdown(brief))
+    if args.json:
+        with open(args.json, "w") as f:
+            f.write(brief.model_dump_json(indent=2))
 
 
 if __name__ == "__main__":

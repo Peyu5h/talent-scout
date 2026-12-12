@@ -14,7 +14,7 @@ def chain():
             model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
             temperature=0,
             reasoning_effort="low",
-            max_retries=5,
+            max_retries=2,  # a busy groq should hand over to the fallback quickly
         ))
     if os.getenv("CLOUDFLARE_AI_API_TOKEN"):
         models.append(ChatOpenAI(

@@ -62,32 +62,56 @@ class Plan(BaseModel):
 class Tag(BaseModel):
     id: str
     relevant: bool = Field(description="false when the posting is a different job that only shares words with the role")
-    seniority: Literal["junior", "mid", "senior", "lead"] | None = Field(description="from the title and text, null if nothing says")
+    # free text on purpose: one off-list word fails a whole strict batch, code maps these after
+    seniority: str | None = Field(description="junior, mid, senior or lead from the title and text, null if nothing says")
     skills: list[str] = Field(description="up to 8 concrete skills, tools, languages or certifications the posting asks for")
-    pay_period: Literal["hour", "day", "week", "month", "year"] | None = Field(description="only if the text says how pay is quoted")
-    work_mode: Literal["remote", "hybrid", "onsite"] | None = Field(description="only if stated")
+    pay_period: str | None = Field(description="hour, day, week, month or year, only if the text says how pay is quoted")
+    work_mode: str | None = Field(description="remote, hybrid or onsite, only if stated")
 
 
 class Tags(BaseModel):
     postings: list[Tag]
 
 
+class Fact(BaseModel):
+    id: str
+    text: str
+    postings: int
+    confidence: Confidence
+    ids: list[str] = []  # adzuna ids behind it when it covers only some postings
+
+
+class Outlook(BaseModel):
+    label: Literal["Favourable", "Competitive", "Hard to fill"]
+    reason: str = Field(description="one line naming the evidence")
+
+
+class Finding(BaseModel):
+    finding: str = Field(description="one or two sentences, numbers copied from the facts")
+    facts: list[str] = Field(description="ids of the facts it rests on, e.g. F3")
+
+
+class Draft(BaseModel):
+    summary: str = Field(description="2 to 3 sentences for a hiring manager")
+    insights: list[Finding] = Field(description="3 to 6 findings")
+    title: str = Field(description="job title to post")
+    skills: list[str] = Field(description="4 to 8 skills to ask for, from the skills fact")
+    outlook: Outlook
+
+
 class Insight(BaseModel):
     finding: str
     confidence: Confidence
     postings: int
+    facts: list[str]
 
 
 class Recommendation(BaseModel):
     title: str
     salary_low: int | None
     salary_high: int | None
+    salary_basis: str
     skills: list[str]
-
-
-class Outlook(BaseModel):
-    label: Literal["Favourable", "Competitive", "Hard to fill"]
-    reason: str
 
 
 class RunNotes(BaseModel):
@@ -96,6 +120,7 @@ class RunNotes(BaseModel):
     postings_fetched: int
     postings_analysed: int
     assumptions: list[str]
+    decisions: list[str]
 
 
 class Brief(BaseModel):
@@ -106,4 +131,5 @@ class Brief(BaseModel):
     insights: list[Insight]
     recommendation: Recommendation
     outlook: Outlook
+    facts: list[Fact]
     notes: RunNotes
