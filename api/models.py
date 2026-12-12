@@ -40,10 +40,10 @@ class Posting(BaseModel):
 
 
 class Request(BaseModel):
-    role: str | None = Field(description="the job being hired for, in plain words, e.g. 'backend engineer'")
+    role: str | None = Field(description="the job in plain words without seniority, e.g. 'backend engineer'")
     location: str | None = Field(description="city or region as the user means it, null if not given")
     country: str | None = Field(description="two letter adzuna country code for the location, null if unknown")
-    seniority: str | None = Field(description="junior, mid, senior, lead etc. if stated")
+    seniority: str | None = Field(description="junior, mid, senior, lead etc. if stated anywhere in the request")
     work_mode: Literal["remote", "hybrid", "onsite"] | None = Field(description="only if stated")
     currency: str | None = Field(description="three letter currency code if the user asked for one")
     questions: list[str] = Field(description="1 to 3 short questions when the request is too ambiguous to search, else empty")
