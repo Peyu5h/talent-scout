@@ -1,3 +1,5 @@
+import asyncio
+from collections import Counter
 from operator import add
 from typing import Annotated, TypedDict
 
@@ -5,12 +7,15 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 from pydantic import ValidationError
 
-from api.llm import structured
-from api.models import Plan, Request
-from api.prompts import INTAKE, LAST_ROUND, PLAN
-from api.tools import CURRENCY, country_code
+from api.llm import structured, with_tools
+from api.models import Plan, Posting, Request
+from api.prompts import FETCH, INTAKE, LAST_ROUND, PLAN
+from api.tools import CURRENCY, PAGE_SIZE, country_code, search_jobs
 
 MAX_ROUNDS = 2
+MIN_POSTINGS = 30  # below this no finding can be high confidence
+MAX_RETRIES = 2
+MAX_CALLS = 6  # adzuna searches per fetch round
 # one word roles that split into very different markets
 BROAD = {"engineer", "developer", "analyst", "designer", "manager", "consultant", "technician", "specialist", "scientist", "architect"}
 
@@ -22,6 +27,11 @@ class State(TypedDict, total=False):
     rounds: int  # clarify rounds so far
     qa: Annotated[list[dict], add]  # questions asked and answers given
     plan: Plan  # what to search for
+    postings: list[Posting]  # deduped postings fetched so far
+    total: int  # adzuna's count of matching ads for the widest single search
+    searches: Annotated[list[str], add]  # every search made, for the run notes
+    attempts: int  # fetch rounds so far
+    failed: str  # set when a whole fetch round got only errors
     notes: Annotated[list[str], add]  # what each node decided, becomes the run notes
 
 
@@ -99,12 +109,106 @@ def review(state: State):
     return {"plan": edited, "notes": [f"plan edited: {', '.join(edited.titles)} in {edited.where or edited.country}"]}
 
 
+def dedupe(postings: list[Posting]) -> list[Posting]:
+    seen, out = set(), []
+    for p in postings:
+        # the same ad often comes back under a new id from another board
+        key = (p.title.lower(), (p.company or "").lower(), (p.location or "").lower())
+        if p.id not in seen and key not in seen:
+            seen.update([p.id, key])
+            out.append(p)
+    return out
+
+
+async def fetch(state: State):
+    p = state["plan"]
+    scope = {"country": p.country, "where": p.where, "max_days_old": p.max_days_old, "title_only": p.title_only}
+    found = list(state.get("postings", []))
+    total, searches, errors, calls = state.get("total", 0), [], [], 0
+    pages = {}  # (title, page) -> matching total adzuna reported
+    model = with_tools([search_jobs])
+
+    def call(title, page):
+        pages[(title, page)] = 0
+        return {"name": "search_jobs", "id": f"{title}-{page}", "type": "tool_call", "args": scope | {"title": title, "page": page}}
+
+    # the model picks titles and pages from a running log, code holds the scope and the budget
+    while calls < MAX_CALLS:
+        untried = [t for t in p.titles if (t, 1) not in pages]
+        ai = await model.ainvoke([("system", FETCH), ("human", (
+            f"Plan: {p.model_dump_json()}\n"
+            f"Postings collected: {len(dedupe(found))} of {p.target}\n"
+            f"Titles not searched yet: {untried or 'none'}\n"
+            "Searches so far:\n" + ("\n".join(searches) or "none")
+        ))])
+        batch = []
+        for a in [c["args"] for c in ai.tool_calls]:
+            title, page = " ".join(str(a.get("title") or "").lower().split()), int(a.get("page") or 1)
+            known = pages.get((title, 1))
+            # skip repeats and pages past what adzuna said it has
+            if not title or (title, page) in pages or (known is not None and (page - 1) * PAGE_SIZE >= known):
+                continue
+            batch.append(call(title, page))
+        # every plan title gets searched even if the model stops early or answers in text
+        batch = (batch or [call(t, 1) for t in untried])[: MAX_CALLS - calls]
+        if not batch:
+            break
+
+        calls += len(batch)
+        results = await asyncio.gather(*(search_jobs.ainvoke(c) for c in batch))
+        for c, res in zip(batch, results):
+            a = c["args"]
+            scope_note = f"{a['max_days_old']} days" + ("" if a["title_only"] else ", descriptions too")
+            searches.append(f"'{a['title']}' in {a['where'] or a['country']} ({scope_note}), {res.content}")
+            if res.artifact:
+                pages[(a["title"], a["page"])] = res.artifact["total"]
+                total = max(total, res.artifact["total"])
+                found += res.artifact["postings"]
+            else:
+                errors.append(res.content)
+        # adzuna already retried each one, hammering it again will not help
+        if len(dedupe(found)) >= p.target or all(not r.artifact for r in results):
+            break
+
+    postings = dedupe(found)
+    attempts = state.get("attempts", 0) + 1
+    note = f"round {attempts}: {calls} search{'es' * (calls != 1)}, {len(postings)} postings after dropping {len(found) - len(postings)} duplicates"
+    update = {"postings": postings, "total": total, "searches": searches, "attempts": attempts, "notes": [note]}
+    if errors and len(errors) == calls:
+        update["failed"] = errors[0]
+        update["notes"].append(f"every search failed ({errors[0]}), carrying on with what we have")
+    elif len(postings) < MIN_POSTINGS and attempts > MAX_RETRIES:
+        update["notes"].append(f"retries used up, carrying on with {len(postings)} postings")
+    return update
+
+
+def broaden(state: State):
+    p = state["plan"].model_copy()
+    if state["attempts"] == 1:
+        p.title_only = False
+        p.max_days_old = min(p.max_days_old * 2, 90)
+        note = f"only {len(state['postings'])} postings, now matching descriptions too and looking back {p.max_days_old} days"
+    else:
+        # adzuna areas run country, region, county, town
+        regions = Counter(x.area[1] for x in state["postings"] if len(x.area) > 1)
+        region = regions.most_common(1)[0][0] if regions else ""
+        p.where = region if region and p.where and region.lower() != p.where.lower() else None
+        note = f"still only {len(state['postings'])} postings, widening the search to {p.where or 'the whole country'}"
+    return {"plan": p, "notes": [note]}
+
+
 def needs_answers(state: State):
     return "clarify" if state["request"].questions else "plan"
 
 
 def wants_review(state: State):
-    return "review" if state.get("review") else END
+    return "review" if state.get("review") else "fetch"
+
+
+def enough_postings(state: State):
+    if state.get("failed") or len(state["postings"]) >= MIN_POSTINGS or state["attempts"] > MAX_RETRIES:
+        return END
+    return "broaden"
 
 
 def build(checkpointer=None, store=None):
@@ -113,9 +217,13 @@ def build(checkpointer=None, store=None):
     g.add_node(clarify)
     g.add_node(plan)
     g.add_node(review)
+    g.add_node(fetch)
+    g.add_node(broaden)
     g.add_edge(START, "intake")
     g.add_conditional_edges("intake", needs_answers, ["clarify", "plan"])
     g.add_edge("clarify", "intake")
-    g.add_conditional_edges("plan", wants_review, ["review", END])
-    g.add_edge("review", END)
+    g.add_conditional_edges("plan", wants_review, ["review", "fetch"])
+    g.add_edge("review", "fetch")
+    g.add_conditional_edges("fetch", enough_postings, ["broaden", END])
+    g.add_edge("broaden", "fetch")
     return g.compile(checkpointer=checkpointer, store=store)

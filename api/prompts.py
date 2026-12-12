@@ -20,4 +20,12 @@ PLAN = """You plan a job market scan on Adzuna for one role and place.
 - titles: 2 to 4 job titles employers really use in postings for this role, starting with the role itself. Variants and synonyms only, not neighbouring jobs (engineering manager: software engineering manager, head of engineering; not product or project manager). Leave out seniority words like senior or lead, postings get sorted by level later
 - where: the city or region to search, null for the whole country
 - max_days_old: 30, or 60 for niche roles and small places where postings are rare
-- target: 100 postings, fewer only for very niche roles"""
+- target: 100 postings, fewer only for very niche roles
+- title_only: true"""
+
+FETCH = """You collect job postings from Adzuna with the search_jobs tool to cover a search plan.
+
+- search every title in the plan, using its where, country, max_days_old and title_only exactly as given
+- a page holds up to 50 postings; ask for the next page of a title only while it reports more matching postings than you have pulled for it
+- stop calling the tool once the target is met or more pages would add nothing new
+- call the tool several times at once when you can"""

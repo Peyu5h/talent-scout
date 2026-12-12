@@ -56,6 +56,7 @@ class Plan(BaseModel):
     country: str
     max_days_old: int = Field(description="how far back to look, in days")
     target: int = Field(description="postings to aim for")
+    title_only: bool = Field(description="true to match job titles only, which keeps results on topic")
 
 
 class Insight(BaseModel):
