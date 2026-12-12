@@ -11,6 +11,8 @@ from api.prompts import INTAKE, LAST_ROUND, PLAN
 from api.tools import CURRENCY
 
 MAX_ROUNDS = 2
+# one word roles that split into very different markets
+BROAD = {"engineer", "developer", "analyst", "designer", "manager", "consultant", "technician", "specialist", "scientist", "architect"}
 
 
 class State(TypedDict, total=False):
@@ -37,11 +39,18 @@ async def intake(state: State):
         req.country = None
 
     # role and country block the search, so these get asked even after the last round
-    gaps = [q for q, missing in [
+    blocking = [q for q, missing in [
         ("What role are you hiring for?", not req.role),
         (f"Which country is this in? I can search {', '.join(CURRENCY)}.", not req.country),
     ] if missing]
-    req.questions = gaps if rounds >= MAX_ROUNDS else (req.questions or gaps)[:3]
+    if rounds >= MAX_ROUNDS:
+        req.questions = blocking
+    else:
+        req.questions = req.questions or blocking
+        role = (req.role or "").lower().strip()
+        if role in BROAD and not any(role in q.lower() for q in req.questions):
+            req.questions.append(f"What kind of {role} is this? The speciality changes the market a lot.")
+        req.questions = req.questions[:3]
     if req.country:
         req.currency = (req.currency or CURRENCY[req.country]).upper()
 

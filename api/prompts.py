@@ -13,7 +13,7 @@ Rules:
 - assumptions: only choices you made that change the search, not fields that were simply not given
 - country is the two letter adzuna code: gb, us, in, au, ca, de, fr, nl, it, es, at, be, ch, br, mx, nz, pl, sg, za"""
 
-LAST_ROUND = "No more questions allowed. Pick the most likely reading of anything unclear and list it in assumptions."
+LAST_ROUND = "No more questions allowed. For anything still unclear pick the single most common reading (for a broad role, its most hired speciality) and list it in assumptions."
 
 PLAN = """You plan a job market scan on Adzuna for one role and place.
 
