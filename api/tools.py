@@ -32,6 +32,12 @@ class AdzunaError(Exception):
     pass
 
 
+def country_code(value: str | None) -> str | None:
+    code = (value or "").lower().strip()
+    code = {"uk": "gb", "usa": "us"}.get(code, code)
+    return code if code in CURRENCY else None
+
+
 async def search(country: str, page: int = 1, **params) -> dict:
     params = {k: v for k, v in params.items() if v not in (None, "", False)}
     key = hashlib.sha1(json.dumps([country, page, params], sort_keys=True).encode()).hexdigest()
@@ -75,13 +81,13 @@ async def search_jobs(
     title_only: Annotated[bool, "true matches the title only, false also matches descriptions"] = True,
 ):
     """Search live job postings on Adzuna for one title and location."""
-    country = {"uk": "gb", "usa": "us"}.get(country.lower().strip(), country.lower().strip())
-    if country not in CURRENCY:
+    code = country_code(country)
+    if not code:
         return f"error: adzuna does not cover '{country}', use one of {', '.join(CURRENCY)}", {}
 
     match = {"title_only": title} if title_only else {"what": title}
     try:
-        data = await search(country, page, **match, where=where, max_days_old=max_days_old)
+        data = await search(code, page, **match, where=where, max_days_old=max_days_old)
     except AdzunaError as e:
         return f"error: {e}", {}
 

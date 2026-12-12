@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from api.llm import structured
 from api.models import Plan, Request
 from api.prompts import INTAKE, LAST_ROUND, PLAN
-from api.tools import CURRENCY
+from api.tools import CURRENCY, country_code
 
 MAX_ROUNDS = 2
 # one word roles that split into very different markets
@@ -34,9 +34,7 @@ async def intake(state: State):
         prompt += "\n\n" + LAST_ROUND
 
     req = await structured(Request).ainvoke([("system", INTAKE), ("human", prompt)])
-    req.country = (req.country or "").lower()
-    if req.country not in CURRENCY:
-        req.country = None
+    req.country = country_code(req.country)
 
     # role and country block the search, so these get asked even after the last round
     blocking = [q for q, missing in [
