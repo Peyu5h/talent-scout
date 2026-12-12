@@ -62,7 +62,8 @@ def clarify(state: State):
 
 
 def tidy(plan: Plan) -> Plan:
-    plan.titles = list(dict.fromkeys(t.strip().lower() for t in plan.titles if t.strip()))[:4]
+    titles = (" ".join(t.replace(",", " ").split()).lower() for t in plan.titles)
+    plan.titles = list(dict.fromkeys(t for t in titles if t))[:4]
     plan.max_days_old = min(max(plan.max_days_old, 7), 90)
     plan.target = min(max(plan.target, 30), 300)
     return plan
