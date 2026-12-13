@@ -1,0 +1,67 @@
+import type { Fact, Insight } from "../lib/api";
+import { cn, plural } from "../lib/format";
+import { ConfidenceTag, FactId, Panel, PanelHead } from "./ui";
+
+type Props = { insights: Insight[]; active: string | null; onFact: (id: string) => void };
+
+export function Insights({ insights, active, onFact }: Props) {
+  return (
+    <Panel>
+      <PanelHead title="Insights" meta={`${insights.length} findings, each tied to the facts below`} />
+      {insights.length ? (
+        <ol className="divide-y divide-border">
+          {insights.map((ins, i) => (
+            <li key={i} className="grid grid-cols-[20px_1fr] gap-x-2 px-4 py-3">
+              <span className="font-mono text-xs leading-5 text-fg-subtle tabular-nums">{i + 1}</span>
+              <div className="flex flex-col gap-2">
+                <p className="text-sm leading-5 text-pretty text-fg">{ins.finding}</p>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <ConfidenceTag value={ins.confidence} />
+                  <span className="text-xs text-fg-muted tabular-nums">{plural(ins.postings, "posting")}</span>
+                  <span className="flex gap-1">
+                    {ins.facts.map((f) => (
+                      <FactId key={f} id={f} active={active === f} onClick={() => onFact(f)} />
+                    ))}
+                  </span>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="px-4 py-6 text-sm text-fg-muted">Too little data for findings. The facts below are what the postings show.</p>
+      )}
+    </Panel>
+  );
+}
+
+export function Facts({ facts, active, onFact }: { facts: Fact[]; active: string | null; onFact: (id: string) => void }) {
+  return (
+    <Panel>
+      <PanelHead title="Facts" meta="computed in code from the postings, the brief may only quote these" />
+      <ul className="divide-y divide-border">
+        {facts.map((f) => (
+          <li
+            key={f.id}
+            id={`fact-${f.id}`}
+            className={cn(
+              "grid scroll-mt-20 grid-cols-[36px_1fr] items-start gap-x-3 gap-y-1 px-4 py-2.5 transition-colors md:grid-cols-[36px_1fr_auto]",
+              active === f.id && "bg-subtle shadow-[inset_2px_0_0_var(--color-fg)]",
+            )}
+          >
+            <span className="justify-self-start">
+              <FactId id={f.id} active={active === f.id} onClick={() => onFact(f.id)} />
+            </span>
+            <p className="text-sm leading-5 text-fg">{f.text}</p>
+            <div className="col-start-2 flex items-center gap-3 md:col-start-auto md:pt-0.5">
+              <span className="text-xs text-fg-muted tabular-nums">{plural(f.postings, "posting")}</span>
+              <span className="w-[72px]">
+                <ConfidenceTag value={f.confidence} />
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}

@@ -46,7 +46,7 @@ def config(run_id: str) -> dict:
 
 def snapshot(run_id: str, state) -> dict:
     v = state.values
-    out = {"run": run_id, "notes": v.get("notes", [])}
+    out = {"run": run_id, "text": v.get("text", ""), "notes": v.get("notes", [])}
     if state.interrupts:
         return out | {"status": "paused", "pause": state.interrupts[0].value}
     if brief := v.get("brief"):
