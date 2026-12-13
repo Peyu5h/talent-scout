@@ -33,7 +33,6 @@ def chain():
     return models
 
 
-
 # first model that answers wins, a bad key, rate limit or broken output moves to the next
 def fallback(runnables):
     first, *rest = runnables

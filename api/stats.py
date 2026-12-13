@@ -153,7 +153,6 @@ def recency(postings: list[Posting], now: datetime | None = None) -> dict:
     return {
         "dated": len(ages),
         "last_7": share(7),
-        "last_14": share(14),
         "last_30": share(30),
         "median_age_days": round(median(ages), 1) if ages else None,
     }
@@ -197,8 +196,6 @@ def summarize(postings: list[Posting], tags: dict[str, Tag], currency: str, focu
     out = {
         "postings": len(postings),
         "tagged": len(tagged),
-        "levels": dict(Counter(seniority.values()).most_common()),
-        "work_mode": dict(Counter(t.work_mode for t in tagged if t.work_mode).most_common()),
         "recency": recency(postings, now),
         "employers": employers(postings),
         "salary": salary(postings, currency, periods),

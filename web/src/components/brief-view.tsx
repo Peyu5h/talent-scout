@@ -14,7 +14,7 @@ const OUTLOOK = {
   "Hard to fill": { icon: CircleAlert, tone: "border-bad-border bg-bad-subtle text-bad-text" },
 };
 
-function OutlookBadge({ outlook }: { outlook: Outlook }) {
+export function OutlookBadge({ outlook }: { outlook: Outlook }) {
   const { icon: Icon, tone } = OUTLOOK[outlook.label];
   return (
     <span className={cn("inline-flex h-6 items-center gap-1.5 rounded-sm border px-2 text-xs font-medium", tone)}>
@@ -31,34 +31,8 @@ function Stat({ label, value, sub, note }: { label: string; value: string; sub: 
         {label}
         {note && <span className="rounded-xs border border-border-strong px-1 text-2xs text-fg-muted">{note}</span>}
       </span>
-      <span className="text-lg font-semibold tracking-tight md:text-xl">{value}</span>
+      <span className="text-lg font-semibold tracking-tight @2xl:text-xl">{value}</span>
       <span className="truncate text-xs text-fg-subtle">{sub}</span>
-    </div>
-  );
-}
-
-function Mix({ counts, label }: { counts: Record<string, number>; label: string }) {
-  const entries = Object.entries(counts).filter(([k]) => k !== "null" && k !== "None");
-  const total = entries.reduce((n, [, v]) => n + v, 0);
-  return (
-    <div className="border-b border-border pt-2 last:border-b-0">
-      <h3 className="px-4 text-2xs text-fg-subtle">
-        {label}, {plural(total, "posting")}
-      </h3>
-      {total ? (
-        <Bars
-          track
-          max={total}
-          rows={entries.map(([k, v]) => ({
-            label: k.charAt(0).toUpperCase() + k.slice(1),
-            value: v,
-            display: pct(v / total),
-            title: `${k}: ${v} of ${total} postings`,
-          }))}
-        />
-      ) : (
-        <p className="px-4 pt-1 pb-3 text-sm text-fg-subtle">Not stated in the postings</p>
-      )}
     </div>
   );
 }
@@ -122,7 +96,7 @@ export function BriefView({ result }: { result: Done }) {
         </div>
       </header>
 
-      <Panel className="grid grid-cols-2 gap-px overflow-hidden bg-border md:grid-cols-4 [&>*]:bg-surface">
+      <Panel className="grid grid-cols-2 gap-px overflow-hidden bg-border @2xl:grid-cols-4 [&>*]:bg-surface">
         <Stat
           label="Postings analysed"
           value={stats.postings.toLocaleString("en")}
@@ -146,7 +120,7 @@ export function BriefView({ result }: { result: Done }) {
         />
       </Panel>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid gap-4 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Insights
           insights={brief.insights}
           active={fact}
@@ -184,7 +158,7 @@ export function BriefView({ result }: { result: Done }) {
         </Panel>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 @3xl:grid-cols-2">
         <Panel>
           <PanelHead title="Skills asked for" meta={`share of ${stats.with_skills} postings that list skills`} />
           {stats.skills.length ? (
@@ -206,25 +180,18 @@ export function BriefView({ result }: { result: Done }) {
             <p className="px-4 py-6 text-sm text-fg-muted">No skills could be read from these postings.</p>
           )}
         </Panel>
-        <div className="flex flex-col gap-4">
-          <Panel>
-            <PanelHead title="Most active employers" meta={`${stats.employers.distinct} hiring in total`} />
-            <Bars
-              max={stats.employers.top[0]?.postings ?? 0}
-              rows={stats.employers.top.map((e) => ({
-                label: e.name,
-                value: e.postings,
-                display: String(e.postings),
-                title: `${e.name}: ${plural(e.postings, "posting")}`,
-              }))}
-            />
-          </Panel>
-          <Panel>
-            <PanelHead title="Seniority and work mode" meta="share of postings that say" />
-            <Mix counts={stats.levels} label="Seniority" />
-            <Mix counts={stats.work_mode} label="Work mode" />
-          </Panel>
-        </div>
+        <Panel className="self-start">
+          <PanelHead title="Most active employers" meta={`${stats.employers.distinct} hiring in total`} />
+          <Bars
+            max={stats.employers.top[0]?.postings ?? 0}
+            rows={stats.employers.top.map((e) => ({
+              label: e.name,
+              value: e.postings,
+              display: String(e.postings),
+              title: `${e.name}: ${plural(e.postings, "posting")}`,
+            }))}
+          />
+        </Panel>
       </div>
 
       <Facts facts={brief.facts} active={fact} onFact={pick} onPostings={(f) => byFacts(f.id, [f])} />

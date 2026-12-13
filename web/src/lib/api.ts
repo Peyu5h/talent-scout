@@ -67,9 +67,7 @@ export type Salary = {
 export type Stats = {
   postings: number;
   tagged: number;
-  levels: Record<string, number>;
-  work_mode: Record<string, number>;
-  recency: { dated: number; last_7: number; last_14: number; last_30: number; median_age_days: number | null };
+  recency: { dated: number; last_7: number; last_30: number; median_age_days: number | null };
   employers: { distinct: number; top: { name: string; postings: number }[] };
   salary: Salary;
   with_skills: number;
@@ -86,7 +84,6 @@ export type Posting = {
   salary_min: number | null;
   salary_max: number | null;
   salary_predicted: boolean;
-  contract: string | null;
   url: string | null;
 };
 
@@ -159,13 +156,4 @@ export async function getRun(run: string, signal?: AbortSignal): Promise<Snapsho
   const res = await fetch(`${API_URL}/runs/${run}`, { signal });
   if (!res.ok) throw await failure(res);
   return res.json();
-}
-
-export async function health(signal?: AbortSignal): Promise<boolean> {
-  try {
-    const res = await fetch(`${API_URL}/health`, { signal });
-    return res.ok;
-  } catch {
-    return false;
-  }
 }

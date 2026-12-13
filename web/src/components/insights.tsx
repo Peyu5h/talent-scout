@@ -61,7 +61,7 @@ export function Facts({ facts, active, onFact, onPostings }: FactsProps) {
             key={f.id}
             id={`fact-${f.id}`}
             className={cn(
-              "grid scroll-mt-20 grid-cols-[36px_1fr] items-start gap-x-3 gap-y-1 px-4 py-2.5 transition-colors md:grid-cols-[36px_1fr_auto]",
+              "grid scroll-mt-20 grid-cols-[36px_1fr] items-start gap-x-3 gap-y-1 px-4 py-2.5 transition-colors @2xl:grid-cols-[36px_1fr_auto]",
               active === f.id && "bg-subtle shadow-[inset_2px_0_0_var(--color-fg)]",
             )}
           >
@@ -69,7 +69,7 @@ export function Facts({ facts, active, onFact, onPostings }: FactsProps) {
               <FactId id={f.id} active={active === f.id} onClick={() => onFact(f.id)} />
             </span>
             <p className="text-sm leading-5 text-fg">{f.text}</p>
-            <div className="col-start-2 flex items-center gap-3 md:col-start-auto md:pt-0.5">
+            <div className="col-start-2 flex items-center gap-3 @2xl:col-start-auto @2xl:pt-0.5">
               <Count n={f.postings} onClick={() => onPostings(f)} />
               <span className="w-[72px]">
                 <ConfidenceTag value={f.confidence} />

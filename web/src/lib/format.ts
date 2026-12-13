@@ -7,10 +7,6 @@ export function money(value: number, currency?: string) {
   return currency ? `${currency} ${n}` : n;
 }
 
-export function compact(value: number) {
-  return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
-}
-
 export function pct(share: number) {
   return `${Math.round(share * 100)}%`;
 }

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { type Answer, type Done, getRun, type Pause, resumeRun, type RunEvent, type Snapshot, startRun } from "./api";
 
-export type Step = { node: string; note: string; at: number | null };
+export type Step = { kind: "step"; node: string | null; note: string; at: number | null };
+
+// the chat thread: what the user said, what each node did, and pauses already answered
+export type Item = { kind: "user"; text: string } | Step | { kind: "asked"; pause: Pause };
 
 export type Phase = "idle" | "running" | "paused" | "done" | "stopped" | "error";
 
@@ -9,7 +12,7 @@ export type RunState = {
   phase: Phase;
   run: string | null;
   text: string;
-  steps: Step[];
+  items: Item[];
   started: number | null;
   pause: Pause | null;
   result: Done | null;
@@ -18,7 +21,7 @@ export type RunState = {
 
 type Action =
   | { type: "start"; text: string }
-  | { type: "resume" }
+  | { type: "resume"; reply: string | null }
   | { type: "run"; run: string }
   | { type: "step"; node: string; note: string }
   | { type: "snapshot"; snap: Snapshot; restored?: boolean }
@@ -29,44 +32,36 @@ const initial: RunState = {
   phase: "idle",
   run: null,
   text: "",
-  steps: [],
+  items: [],
   started: null,
   pause: null,
   result: null,
   error: null,
 };
 
-// notes read back from a saved run have no node attached, their wording says which one wrote them
-const NODES: [RegExp, string][] = [
-  [/^(clear|asking|used )/, "intake"],
-  [/^plan (edited|approved|edit)/, "review"],
-  [/^plan:/, "plan"],
-  [/^(round|every search|retries)/, "fetch"],
-  [/^(still )?(only \d+|no) postings/, "broaden"],
-  [/^batch/, "analyse"],
-  [/postings analysed|^left out|^every posting/, "aggregate"],
-];
-
-function guess(note: string) {
-  return NODES.find(([re]) => re.test(note))?.[1] ?? "write";
-}
-
 function reducer(state: RunState, action: Action): RunState {
   switch (action.type) {
     case "start":
-      return { ...initial, phase: "running", text: action.text, started: Date.now() };
-    case "resume":
-      return { ...state, phase: "running", pause: null, error: null, started: state.started ?? Date.now() };
+      return { ...initial, phase: "running", text: action.text, items: [{ kind: "user", text: action.text }], started: Date.now() };
+    case "resume": {
+      const items = [...state.items];
+      if (state.pause) items.push({ kind: "asked", pause: state.pause });
+      if (action.reply) items.push({ kind: "user", text: action.reply });
+      return { ...state, phase: "running", items, pause: null, error: null, started: state.started ?? Date.now() };
+    }
     case "run":
       return { ...state, run: action.run };
     case "step": {
       const at = state.started ? Date.now() - state.started : null;
-      return { ...state, steps: [...state.steps, { node: action.node, note: action.note, at }] };
+      return { ...state, items: [...state.items, { kind: "step", node: action.node, note: action.note, at }] };
     }
     case "snapshot": {
       const { snap } = action;
-      const steps = action.restored ? snap.notes.map((note) => ({ node: guess(note), note, at: null })) : state.steps;
-      const base = { ...state, run: snap.run, text: state.text || snap.text, steps, error: null };
+      // a saved run comes back as its notes only, the answers live in the brief's run notes
+      const items: Item[] = action.restored
+        ? [{ kind: "user", text: snap.text }, ...snap.notes.map((note) => ({ kind: "step" as const, node: null, note, at: null }))]
+        : state.items;
+      const base = { ...state, run: snap.run, text: state.text || snap.text, items, error: null };
       if (snap.status === "paused") return { ...base, phase: "paused", pause: snap.pause };
       if (snap.status === "done") return { ...base, phase: "done", pause: null, result: snap };
       return { ...base, phase: "stopped", pause: null };
@@ -134,10 +129,10 @@ export function useRun() {
   );
 
   const resume = useCallback(
-    (answer: Answer) => {
+    (answer: Answer, reply: string | null = null) => {
       const run = runRef.current;
       if (!run) return;
-      dispatch({ type: "resume" });
+      dispatch({ type: "resume", reply });
       return consume((signal) => resumeRun(run, answer, userId(), signal));
     },
     [consume],
@@ -171,4 +166,22 @@ export function useRun() {
   }, []);
 
   return { state, start, resume, reset };
+}
+
+// what runs next, going by the last node that finished
+const NEXT: Record<string, string> = {
+  intake: "Planning the searches",
+  plan: "Fetching postings",
+  review: "Fetching postings",
+  fetch: "Tagging postings",
+  broaden: "Fetching more postings",
+  analyse: "Tagging postings",
+  aggregate: "Writing the brief",
+};
+
+export function working({ items }: RunState) {
+  const [before, last] = items.slice(-2);
+  if (last?.kind === "user" && before?.kind === "asked") return before.pause.type === "plan" ? "Fetching postings" : "Reading your answers";
+  const step = items.findLast((i) => i.kind === "step");
+  return NEXT[step?.kind === "step" ? (step.node ?? "") : ""] ?? "Reading the request";
 }

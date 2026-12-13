@@ -105,7 +105,7 @@ async def intake(state: State, runtime: Runtime[Context]):
         if role in BROAD and not any(role in q.lower() for q in req.questions):
             req.questions.append(f"What kind of {role} is this? The speciality changes the market a lot.")
         req.questions = req.questions[:3]
-    note = f"asking {len(req.questions)} question(s)" if req.questions else f"clear: {req.role} in {req.location or req.country}"
+    note = f"asking {len(req.questions)} question{'s' * (len(req.questions) != 1)}" if req.questions else f"clear: {req.role} in {req.location or req.country}"
     notes = [f"used {' and '.join(used)} remembered from earlier runs"] if used else []
     return {"request": req, "notes": [*notes, note]}
 
@@ -151,7 +151,13 @@ def review(state: State):
         edited = None
     if not edited or not edited.titles or edited.country not in CURRENCY:
         return {"notes": ["plan edit was not usable, kept the original"]}
-    return {"plan": edited, "notes": [f"plan edited: {', '.join(edited.titles)} in {edited.where or edited.country}"]}
+    update = {"plan": edited, "notes": [f"plan edited: {', '.join(edited.titles)} in {edited.where or edited.country}"]}
+    req = state["request"]
+    if (req.role or "").lower() not in edited.titles:
+        # the titles the user settled on are what relevance and the brief get judged against
+        update["request"] = req.model_copy(update={"role": edited.titles[0]})
+        update["notes"].append(f"role is now {edited.titles[0]}, from the edited titles")
+    return update
 
 
 def dedupe(postings: list[Posting]) -> list[Posting]:
@@ -230,12 +236,10 @@ async def fetch(state: State):
 def tidy_tag(t: Tag, noise: set[str]) -> Tag:
     period = (t.pay_period or "").lower()
     period = {"hourly": "hour", "daily": "day", "weekly": "week", "monthly": "month", "annual": "year", "yearly": "year"}.get(period, period)
-    mode = (t.work_mode or "").lower().replace("-", "")
     return t.model_copy(update={
         "skills": [x for x in t.skills if skill_key(x) not in noise],
         "seniority": level(t.seniority) if t.seniority else None,
         "pay_period": period if period in ("hour", "day", "week", "month", "year") else None,
-        "work_mode": mode if mode in ("remote", "hybrid", "onsite") else None,
     })
 
 

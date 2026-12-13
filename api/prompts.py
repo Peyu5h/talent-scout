@@ -36,7 +36,6 @@ ANALYSE = """You tag job postings for a market scan of one role. Return one entr
 - seniority: junior, mid, senior or lead from the title and text, null if nothing says
 - skills: up to 8 concrete skills, tools, languages or certifications it asks for, short names (PostgreSQL, AWS, forklift licence). No soft traits like team player, and no broad words like backend, cloud or API on their own
 - pay_period: hour, day, week, month or year only when the text says how pay is quoted, else null
-- work_mode: remote, hybrid or onsite only when stated, else null
 
 Tag every posting given and nothing else. Never count or summarise."""
 

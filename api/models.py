@@ -15,7 +15,6 @@ class Posting(BaseModel):
     salary_min: float | None = None
     salary_max: float | None = None
     salary_predicted: bool = False
-    contract: str | None = None
     url: str | None = None
     snippet: str = ""
 
@@ -33,7 +32,6 @@ class Posting(BaseModel):
             salary_max=raw.get("salary_max"),
             # adzuna sends "1"/"0" strings here
             salary_predicted=str(raw.get("salary_is_predicted")) == "1",
-            contract=raw.get("contract_time") or raw.get("contract_type"),
             url=raw.get("redirect_url"),
             snippet=raw.get("description") or "",
         )
@@ -66,7 +64,6 @@ class Tag(BaseModel):
     seniority: str | None = Field(description="junior, mid, senior or lead from the title and text, null if nothing says")
     skills: list[str] = Field(description="up to 8 concrete skills, tools, languages or certifications the posting asks for")
     pay_period: str | None = Field(description="hour, day, week, month or year, only if the text says how pay is quoted")
-    work_mode: str | None = Field(description="remote, hybrid or onsite, only if stated")
 
 
 class Tags(BaseModel):

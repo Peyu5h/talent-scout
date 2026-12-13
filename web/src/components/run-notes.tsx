@@ -5,7 +5,7 @@ import { plural } from "../lib/format";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1.5 md:grid-cols-[140px_1fr]">
+    <div className="grid gap-1.5 @2xl:grid-cols-[140px_1fr]">
       <h3 className="text-xs font-medium text-fg-muted">{title}</h3>
       <div className="min-w-0">{children}</div>
     </div>
@@ -34,7 +34,7 @@ export function RunNotes({ notes, run }: { notes: Brief["notes"]; run: string })
         <span className="truncate text-xs text-fg-subtle">
           {plural(notes.searches.length, "search")}, {notes.postings_fetched} fetched, {notes.postings_analysed} analysed
         </span>
-        <span className="ml-auto hidden font-mono text-2xs text-fg-subtle sm:block">{run}</span>
+        <span className="ml-auto hidden font-mono text-2xs text-fg-subtle @xl:block">{run}</span>
       </summary>
       <div className="flex flex-col gap-5 border-t border-border p-4">
         <Section title="Questions asked">

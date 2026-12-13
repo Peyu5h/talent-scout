@@ -35,10 +35,6 @@ def facts(stats: dict, total: int, area: str) -> list[Fact]:
         add(f"{pct(r['last_7'])} were posted in the last 7 days and {pct(r['last_30'])} in the last 30, median age {r['median_age_days']} days", r["dated"])
     if e := stats["employers"]["top"]:
         add(f"{stats['employers']['distinct']} different employers; most active: " + ", ".join(f"{x['name']} ({x['postings']})" for x in e), n)
-    if stats["levels"]:
-        add("seniority mix: " + ", ".join(f"{k} {v}" for k, v in stats["levels"].items()), n)
-    if wm := stats["work_mode"]:
-        add(f"work mode, where {sum(wm.values())} postings state it: " + ", ".join(f"{k} {v}" for k, v in wm.items()), sum(wm.values()))
     add(f"{pay['disclosed']} of {n} postings ({pct(pay['disclosed_share'])}) advertise pay", n, ids=pay.get("disclosed_ids", []))
     if b := pay["advertised"]:
         add(f"advertised pay across {b['postings']} distinct ads, repeats at the same pay counted once: {pay_line(b, cur)}", b["postings"], ids=b["ids"])

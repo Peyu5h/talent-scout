@@ -67,6 +67,7 @@ def test_plan_review_pause_accepts_an_edit(llm, adzuna):
     state = asyncio.run(flow())
     assert state.values["plan"].titles == ["analytics engineer"]
     assert "title_only=analytics+engineer" in str(calls[0].url)
+    assert state.values["brief"].role == "analytics engineer"
 
 
 def test_too_few_postings_broadens_twice_then_carries_on(llm, adzuna):

@@ -1,22 +1,15 @@
-import { ArrowDown, ExternalLink, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ExternalLink, X } from "lucide-react";
+import { useMemo } from "react";
 import type { Posting } from "../lib/api";
 import { age, cn } from "../lib/format";
 import { Button, Panel, PanelHead } from "./ui";
 
 export type Filter = { label: string; ids: string[] | null };
 
-type Sort = "fetched" | "pay" | "posted";
-
 type Props = { postings: Posting[]; offTopic: string[]; currency: string; filter: Filter | null; onClear: () => void };
 
 function amount(v: number) {
   return new Intl.NumberFormat("en", { maximumFractionDigits: v < 100 ? 2 : 0 }).format(v);
-}
-
-function midpoint(p: Posting) {
-  const pay = [p.salary_min, p.salary_max].filter((v): v is number => !!v);
-  return pay.length ? pay.reduce((a, b) => a + b, 0) / pay.length : null;
 }
 
 function Pay({ p }: { p: Posting }) {
@@ -40,34 +33,14 @@ function Pay({ p }: { p: Posting }) {
   );
 }
 
-function SortHead({ label, value, sort, onSort, className }: { label: string; value: Sort; sort: Sort; onSort: (s: Sort) => void; className?: string }) {
-  const on = sort === value;
-  return (
-    <th className={cn("px-3 py-2 font-medium", className)} aria-sort={on ? "descending" : "none"}>
-      <button
-        type="button"
-        onClick={() => onSort(on ? "fetched" : value)}
-        className={cn("inline-flex items-center gap-1 transition-colors hover:text-fg", on && "text-fg")}
-      >
-        {label}
-        <ArrowDown className={cn("size-3", on ? "opacity-100" : "opacity-0")} />
-      </button>
-    </th>
-  );
-}
-
 export function Postings({ postings, offTopic, currency, filter, onClear }: Props) {
-  const [sort, setSort] = useState<Sort>("fetched");
   const off = useMemo(() => new Set(offTopic), [offTopic]);
 
   const rows = useMemo(() => {
     const keep = filter?.ids ? new Set(filter.ids) : null;
     // off topic postings sit at the bottom, they are not in the numbers
-    const list = (keep ? postings.filter((p) => keep.has(p.id)) : [...postings]).sort((a, b) => +off.has(a.id) - +off.has(b.id));
-    if (sort === "pay") list.sort((a, b) => (midpoint(b) ?? -1) - (midpoint(a) ?? -1));
-    if (sort === "posted") list.sort((a, b) => Date.parse(b.created ?? "0") - Date.parse(a.created ?? "0"));
-    return list;
-  }, [postings, filter, sort, off]);
+    return (keep ? postings.filter((p) => keep.has(p.id)) : [...postings]).sort((a, b) => +off.has(a.id) - +off.has(b.id));
+  }, [postings, filter, off]);
 
   return (
     <Panel id="postings" className="scroll-mt-16">
@@ -88,7 +61,7 @@ export function Postings({ postings, offTopic, currency, filter, onClear }: Prop
                 <X className="size-3" />
               </button>
             </span>
-            <Button variant="ghost" size="xs" onClick={onClear} className="max-sm:hidden">
+            <Button variant="ghost" size="xs" onClick={onClear} className="@max-xl:hidden">
               Show all
             </Button>
           </span>
@@ -99,9 +72,9 @@ export function Postings({ postings, offTopic, currency, filter, onClear }: Prop
           <thead className="sticky top-0 z-[1] bg-surface text-xs text-fg-muted shadow-[inset_0_-1px_0_var(--color-border)]">
             <tr>
               <th className="py-2 pr-3 pl-4 font-medium">Role</th>
-              <SortHead label={`Pay, ${currency}`} value="pay" sort={sort} onSort={setSort} className="w-[116px] text-right sm:w-[210px]" />
-              <SortHead label="Posted" value="posted" sort={sort} onSort={setSort} className="hidden w-[96px] text-right sm:table-cell" />
-              <th className="hidden w-10 py-2 pr-4 sm:table-cell" aria-label="Link" />
+              <th className="w-[116px] px-3 py-2 text-right font-medium @xl:w-[210px]">Pay, {currency}</th>
+              <th className="hidden w-[84px] px-3 py-2 text-right font-medium @xl:table-cell">Posted</th>
+              <th className="hidden w-10 py-2 pr-4 @xl:table-cell" aria-label="Link" />
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -118,7 +91,7 @@ export function Postings({ postings, offTopic, currency, filter, onClear }: Prop
                   </a>
                   <span className="flex items-center gap-1.5 truncate text-xs text-fg-muted">
                     <span className="truncate">{[p.company, p.location].filter(Boolean).join(" · ") || "Unknown employer"}</span>
-                    <span className="shrink-0 sm:hidden">{age(p.created)}</span>
+                    <span className="shrink-0 @xl:hidden">{age(p.created)}</span>
                     {off.has(p.id) && (
                       <span className="shrink-0 rounded-xs border border-border-strong px-1 text-2xs" title="Tagged as a different job, left out of the numbers">
                         off topic
@@ -126,16 +99,16 @@ export function Postings({ postings, offTopic, currency, filter, onClear }: Prop
                     )}
                   </span>
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums sm:whitespace-nowrap">
+                <td className="px-3 py-2 text-right tabular-nums @xl:whitespace-nowrap">
                   <Pay p={p} />
                 </td>
                 <td
-                  className="hidden px-3 py-2 text-right text-xs whitespace-nowrap text-fg-muted tabular-nums sm:table-cell"
+                  className="hidden px-3 py-2 text-right text-xs whitespace-nowrap text-fg-muted tabular-nums @xl:table-cell"
                   title={p.created ? new Date(p.created).toLocaleDateString("en-GB", { dateStyle: "medium" }) : undefined}
                 >
                   {age(p.created)}
                 </td>
-                <td className="hidden py-2 pr-4 text-right sm:table-cell">
+                <td className="hidden py-2 pr-4 text-right @xl:table-cell">
                   {p.url && (
                     <a
                       href={p.url}

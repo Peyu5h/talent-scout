@@ -34,7 +34,7 @@ class Fake:
 
 def tags(messages):
     ids = re.findall(r"^\[([^\]]+)\]", messages[-1][1], re.M)
-    return Tags(postings=[Tag(id=i, relevant=True, seniority=None, skills=["Postgres", "python"], pay_period=None, work_mode=None) for i in ids])
+    return Tags(postings=[Tag(id=i, relevant=True, seniority=None, skills=["Postgres", "python"], pay_period=None) for i in ids])
 
 
 @pytest.fixture

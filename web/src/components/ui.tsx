@@ -35,10 +35,6 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(field, "h-8", className)} {...props} />;
 }
 
-export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
-  return <textarea className={cn(field, "resize-none py-2 leading-5", className)} {...props} />;
-}
-
 export function Label({ className, ...props }: ComponentProps<"label">) {
   return <label className={cn("text-xs font-medium text-fg-muted", className)} {...props} />;
 }
@@ -63,11 +59,25 @@ export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("animate-shimmer rounded-sm bg-track", className)} />;
 }
 
-export function Kbd({ children }: { children: ReactNode }) {
+export function Segmented<T extends string | number>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
-    <kbd className="inline-flex h-4 min-w-4 items-center justify-center rounded-xs border border-border-strong bg-surface px-1 font-mono text-2xs text-fg-muted">
-      {children}
-    </kbd>
+    <div className="inline-flex h-8 self-start rounded-sm border border-border-strong bg-subtle p-0.5" role="radiogroup">
+      {options.map(([v, label]) => (
+        <button
+          key={String(v)}
+          type="button"
+          role="radio"
+          aria-checked={v === value}
+          onClick={() => onChange(v)}
+          className={cn(
+            "rounded-xs px-2.5 text-sm transition-colors",
+            v === value ? "bg-surface text-fg shadow-ctl ring-1 ring-border-strong" : "text-fg-muted hover:text-fg",
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
 
