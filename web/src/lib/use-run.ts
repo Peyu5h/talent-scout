@@ -42,7 +42,7 @@ const NODES: [RegExp, string][] = [
   [/^plan (edited|approved|edit)/, "review"],
   [/^plan:/, "plan"],
   [/^(round|every search|retries)/, "fetch"],
-  [/^(only|still only) \d+ postings/, "broaden"],
+  [/^(still )?(only \d+|no) postings/, "broaden"],
   [/^batch/, "analyse"],
   [/postings analysed|^left out|^every posting/, "aggregate"],
 ];

@@ -1,11 +1,12 @@
-import { CircleAlert, CircleCheck, CircleDot } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleDot, Download } from "lucide-react";
 import { useState } from "react";
-import type { Band, Done, Outlook } from "../lib/api";
-import { cn, money, pct, plural } from "../lib/format";
+import type { Band, Done, Fact, Outlook } from "../lib/api";
+import { cn, download, money, pct, plural, slug } from "../lib/format";
 import { Bars } from "./bars";
 import { Facts, Insights } from "./insights";
+import { type Filter, Postings } from "./postings";
 import { RunNotes } from "./run-notes";
-import { Panel, PanelHead } from "./ui";
+import { Button, Panel, PanelHead } from "./ui";
 
 const OUTLOOK = {
   Favourable: { icon: CircleCheck, tone: "border-good-border bg-good-subtle text-good-text" },
@@ -65,6 +66,7 @@ function Mix({ counts, label }: { counts: Record<string, number>; label: string 
 export function BriefView({ result }: { result: Done }) {
   const { brief, stats, run } = result;
   const [fact, setFact] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter | null>(null);
   const pay = stats.salary;
   const band: Band | null = pay.advertised ?? pay.estimated;
   const estimated = !pay.advertised && !!pay.estimated;
@@ -77,10 +79,21 @@ export function BriefView({ result }: { result: Done }) {
     if (next) document.getElementById(`fact-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
+  function show(next: Filter | null) {
+    setFilter(next);
+    if (next) requestAnimationFrame(() => document.getElementById("postings")?.scrollIntoView({ behavior: "smooth" }));
+  }
+
+  // a fact without ids covers every posting, so the table shows them all
+  const byFacts = (label: string, cited: Fact[]) =>
+    show({ label, ids: cited.length && cited.every((f) => f.ids.length) ? [...new Set(cited.flatMap((f) => f.ids))] : null });
+
+  const name = slug(brief.role, "in", brief.location);
+
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold">
               {title} <span className="text-fg-subtle">in {brief.location}</span>
@@ -89,12 +102,24 @@ export function BriefView({ result }: { result: Done }) {
               Pay in {brief.currency} per year, {plural(stats.postings, "posting")} from Adzuna
             </p>
           </div>
-          <OutlookBadge outlook={brief.outlook} />
+          <div className="flex gap-1.5">
+            <Button size="sm" onClick={() => download(`${name}.md`, result.markdown, "text/markdown")}>
+              <Download />
+              Markdown
+            </Button>
+            <Button size="sm" onClick={() => download(`${name}.json`, JSON.stringify(brief, null, 2), "application/json")}>
+              <Download />
+              JSON
+            </Button>
+          </div>
         </div>
         <p className="max-w-[72ch] text-base text-pretty text-fg">{brief.summary}</p>
-        <p className="max-w-[72ch] text-sm text-fg-muted">
-          <span className="font-medium text-fg">Outlook.</span> {brief.outlook.reason}
-        </p>
+        <div className="flex max-w-[80ch] items-start gap-2.5 text-sm text-fg-muted">
+          <span className="shrink-0">
+            <OutlookBadge outlook={brief.outlook} />
+          </span>
+          <span className="min-w-0 pt-0.5">{brief.outlook.reason}</span>
+        </div>
       </header>
 
       <Panel className="grid grid-cols-2 gap-px overflow-hidden bg-border md:grid-cols-4 [&>*]:bg-surface">
@@ -122,7 +147,12 @@ export function BriefView({ result }: { result: Done }) {
       </Panel>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Insights insights={brief.insights} active={fact} onFact={pick} />
+        <Insights
+          insights={brief.insights}
+          active={fact}
+          onFact={pick}
+          onPostings={(i) => byFacts(`Insight ${i + 1}: ${brief.insights[i].facts.join(", ")}`, brief.facts.filter((f) => brief.insights[i].facts.includes(f.id)))}
+        />
 
         <Panel className="self-start">
           <PanelHead title="Recommendation" />
@@ -160,12 +190,16 @@ export function BriefView({ result }: { result: Done }) {
           {stats.skills.length ? (
             <Bars
               track
+              active={filter?.label.startsWith("Skill: ") ? filter.label.slice(7) : null}
+              onSelect={(skill) =>
+                show(filter?.label === `Skill: ${skill}` ? null : { label: `Skill: ${skill}`, ids: stats.skills.find((s) => s.skill === skill)?.ids ?? [] })
+              }
               max={stats.with_skills}
               rows={stats.skills.map((s) => ({
                 label: s.skill,
                 value: s.postings,
                 display: pct(s.share),
-                title: `${s.skill}: ${s.postings} of ${stats.with_skills} postings`,
+                title: `${s.skill}: ${s.postings} of ${stats.with_skills} postings, click to list them`,
               }))}
             />
           ) : (
@@ -193,7 +227,8 @@ export function BriefView({ result }: { result: Done }) {
         </div>
       </div>
 
-      <Facts facts={brief.facts} active={fact} onFact={pick} />
+      <Facts facts={brief.facts} active={fact} onFact={pick} onPostings={(f) => byFacts(f.id, [f])} />
+      <Postings postings={result.postings} offTopic={result.off_topic} currency={brief.currency} filter={filter} onClear={() => setFilter(null)} />
       <RunNotes notes={brief.notes} run={run} />
     </div>
   );

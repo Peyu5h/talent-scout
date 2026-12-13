@@ -26,7 +26,7 @@ def test_timeout_then_success(adzuna):
 
 def test_bad_key_is_not_retried(adzuna):
     calls = adzuna(lambda req: httpx.Response(410))
-    with pytest.raises(AdzunaError, match="rejected the api key"):
+    with pytest.raises(AdzunaError, match="refused the key"):
         asyncio.run(search("us", title_only="data engineer"))
     assert len(calls) == 1
 

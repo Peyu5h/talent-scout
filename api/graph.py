@@ -298,7 +298,11 @@ async def write(state: State, runtime: Runtime[Context]):
         decisions=list(state.get("notes", [])),
     )
     seen = len(notes.decisions)
-    brief = await compose(stats, state.get("total", 0), role, req.location or area, area, req.seniority, notes)
+    place = req.location or area
+    if req.location and area.lower() != req.location.lower() and any("widening the search" in n for n in notes.decisions):
+        # the search grew past the town, the header should say what it covers
+        place = f"{area} (too few in {req.location})"
+    brief = await compose(stats, state.get("total", 0), role, place, area, req.seniority, notes)
     if runtime.store:
         # the next run can settle an unclear country or currency from these
         prefs = await remembered(runtime)
@@ -308,16 +312,17 @@ async def write(state: State, runtime: Runtime[Context]):
 
 def broaden(state: State):
     p = state["plan"].model_copy()
+    found = f"only {len(state['postings'])} postings" if state["postings"] else "no postings"
     if state["attempts"] == 1:
         p.title_only = False
         p.max_days_old = min(p.max_days_old * 2, 90)
-        note = f"only {len(state['postings'])} postings, now matching descriptions too and looking back {p.max_days_old} days"
+        note = f"{found}, now matching descriptions too and looking back {p.max_days_old} days"
     else:
         # adzuna areas run country, region, county, town
         regions = Counter(x.area[1] for x in state["postings"] if len(x.area) > 1)
         region = regions.most_common(1)[0][0] if regions else ""
         p.where = region if region and p.where and region.lower() != p.where.lower() else None
-        note = f"still only {len(state['postings'])} postings, widening the search to {p.where or 'the whole country'}"
+        note = f"still {found}, widening the search to {p.where or 'the whole country'}"
     return {"plan": p, "notes": [note]}
 
 

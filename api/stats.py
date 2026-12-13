@@ -140,6 +140,7 @@ def salary(postings: list[Posting], currency: str, periods: dict[str, str] | Non
         "period": "year",
         "disclosed": len(shown),
         "disclosed_share": round(len(shown) / len(postings), 2) if postings else 0,
+        "disclosed_ids": [p.id for p in shown],
         "advertised": band(distinct, periods),
         "estimated": band(estimated),
     }

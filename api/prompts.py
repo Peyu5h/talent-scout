@@ -46,7 +46,7 @@ WRITE = """You write a talent market brief for a hiring manager from numbered fa
 - summary: 2 to 3 plain sentences on how much demand there is, what it pays and how hard the hire looks
 - insights: 3 to 6 findings, each citing the fact ids it rests on in facts, not in the text. Write each as what it means for the employer (what to offer, what to ask for, how fast to move), not only what the numbers are
 - copy every number exactly as the facts write it. Never work out new numbers, sums, ranges or averages
-- when pay comes from Adzuna's estimates rather than advertised pay, say so
+- advertised pay is what employers wrote, Adzuna estimates are Adzuna's guesses for ads that show none: say which one a number is and never call one the other
 - title: the job title to post, worded the way most employers here word it
 - skills: 4 to 8 skills to ask for, picked from the skills fact, most asked for first
 - outlook, from the hiring company's side: Favourable when few employers compete for these people, Competitive when demand is steady across many employers, Hard to fill when demand is heavy and fresh, the skills are scarce or pay runs high. reason: one line naming the evidence"""

@@ -65,7 +65,8 @@ async def search(country: str, page: int = 1, **params) -> dict:
                 cached.write_text(r.text)
                 return r.json()
             if r.status_code in (401, 403, 410):
-                raise AdzunaError("adzuna rejected the api key")
+                # a used up test plan answers the same way as a wrong key
+                raise AdzunaError("adzuna refused the key, check it and the plan's call limit")
             if r.status_code != 429 and r.status_code < 500:
                 raise AdzunaError(f"adzuna returned {r.status_code}")
             error = "adzuna rate limit hit" if r.status_code == 429 else f"adzuna returned {r.status_code}"

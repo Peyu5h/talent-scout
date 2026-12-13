@@ -59,6 +59,7 @@ export type Salary = {
   period: string;
   disclosed: number;
   disclosed_share: number;
+  disclosed_ids?: string[];
   advertised: Band | null;
   estimated: Band | null;
 };

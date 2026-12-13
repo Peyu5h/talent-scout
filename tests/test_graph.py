@@ -78,6 +78,7 @@ def test_too_few_postings_broadens_twice_then_carries_on(llm, adzuna):
     assert any("widening the search to Texas" in n for n in notes)
     assert any("retries used up" in n for n in notes)
     assert "what=data+engineer" in str(calls[1].url) and "where=texas" in str(calls[2].url)
+    assert state.values["brief"].location == "Texas (too few in Austin)"
 
 
 def test_zero_postings_still_gives_a_brief(llm, adzuna):

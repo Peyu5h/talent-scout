@@ -2,9 +2,23 @@ import type { Fact, Insight } from "../lib/api";
 import { cn, plural } from "../lib/format";
 import { ConfidenceTag, FactId, Panel, PanelHead } from "./ui";
 
-type Props = { insights: Insight[]; active: string | null; onFact: (id: string) => void };
+type Props = { insights: Insight[]; active: string | null; onFact: (id: string) => void; onPostings: (i: number) => void };
 
-export function Insights({ insights, active, onFact }: Props) {
+// the count opens the postings table filtered to what the claim rests on
+function Count({ n, onClick }: { n: number; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title="List the postings behind this"
+      className="text-xs text-fg-muted tabular-nums underline decoration-border-strong underline-offset-2 transition-colors hover:text-fg hover:decoration-fg"
+    >
+      {plural(n, "posting")}
+    </button>
+  );
+}
+
+export function Insights({ insights, active, onFact, onPostings }: Props) {
   return (
     <Panel>
       <PanelHead title="Insights" meta={`${insights.length} findings, each tied to the facts below`} />
@@ -17,7 +31,7 @@ export function Insights({ insights, active, onFact }: Props) {
                 <p className="text-sm leading-5 text-pretty text-fg">{ins.finding}</p>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   <ConfidenceTag value={ins.confidence} />
-                  <span className="text-xs text-fg-muted tabular-nums">{plural(ins.postings, "posting")}</span>
+                  <Count n={ins.postings} onClick={() => onPostings(i)} />
                   <span className="flex gap-1">
                     {ins.facts.map((f) => (
                       <FactId key={f} id={f} active={active === f} onClick={() => onFact(f)} />
@@ -35,7 +49,9 @@ export function Insights({ insights, active, onFact }: Props) {
   );
 }
 
-export function Facts({ facts, active, onFact }: { facts: Fact[]; active: string | null; onFact: (id: string) => void }) {
+type FactsProps = { facts: Fact[]; active: string | null; onFact: (id: string) => void; onPostings: (f: Fact) => void };
+
+export function Facts({ facts, active, onFact, onPostings }: FactsProps) {
   return (
     <Panel>
       <PanelHead title="Facts" meta="computed in code from the postings, the brief may only quote these" />
@@ -54,7 +70,7 @@ export function Facts({ facts, active, onFact }: { facts: Fact[]; active: string
             </span>
             <p className="text-sm leading-5 text-fg">{f.text}</p>
             <div className="col-start-2 flex items-center gap-3 md:col-start-auto md:pt-0.5">
-              <span className="text-xs text-fg-muted tabular-nums">{plural(f.postings, "posting")}</span>
+              <Count n={f.postings} onClick={() => onPostings(f)} />
               <span className="w-[72px]">
                 <ConfidenceTag value={f.confidence} />
               </span>

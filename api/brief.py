@@ -39,7 +39,7 @@ def facts(stats: dict, total: int, area: str) -> list[Fact]:
         add("seniority mix: " + ", ".join(f"{k} {v}" for k, v in stats["levels"].items()), n)
     if wm := stats["work_mode"]:
         add(f"work mode, where {sum(wm.values())} postings state it: " + ", ".join(f"{k} {v}" for k, v in wm.items()), sum(wm.values()))
-    add(f"{pay['disclosed']} of {n} postings ({pct(pay['disclosed_share'])}) advertise pay", n)
+    add(f"{pay['disclosed']} of {n} postings ({pct(pay['disclosed_share'])}) advertise pay", n, ids=pay.get("disclosed_ids", []))
     if b := pay["advertised"]:
         add(f"advertised pay across {b['postings']} distinct ads, repeats at the same pay counted once: {pay_line(b, cur)}", b["postings"], ids=b["ids"])
     if b := pay["estimated"]:
@@ -166,7 +166,8 @@ def assumptions(stats: dict, asked_currency: str | None) -> list[str]:
         out.append(f"{asked_currency.upper()} was asked for, figures stay in {cur} rather than use a guessed exchange rate")
     for b in (pay["advertised"], pay["estimated"]):
         if b and b["rescaled"]:
-            out.append(", ".join(f"{v} quoted per {k}" for k, v in b["rescaled"].items()) + ", scaled to a year at 2,080 hours, 260 days, 52 weeks or 12 months")
+            quoted = ", ".join(f"{v} {'posting' if v == 1 else 'postings'} quoting pay per {k}" for k, v in b["rescaled"].items())
+            out.append(f"{quoted}, scaled to a year at 2,080 hours, 260 days, 52 weeks or 12 months")
         if b and b["dropped"]:
             out.append(f"{len(b['dropped'])} pay figures left out as outliers, under a third or over three times the median")
     out.append("skills come from the first 500 characters of each posting, the most Adzuna returns")
