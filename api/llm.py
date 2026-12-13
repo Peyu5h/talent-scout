@@ -1,4 +1,5 @@
 import os
+from functools import cache
 
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
@@ -7,6 +8,7 @@ from langchain_openai import ChatOpenAI
 load_dotenv()
 
 
+@cache  # built on first use, so importing needs no keys
 def chain():
     models = []
     if os.getenv("GROQ_API_KEY"):
@@ -31,8 +33,6 @@ def chain():
     return models
 
 
-models = chain()
-
 
 # first model that answers wins, a bad key, rate limit or broken output moves to the next
 def fallback(runnables):
@@ -42,9 +42,10 @@ def fallback(runnables):
 
 def structured(schema, lead=0):
     # lead rotates which provider goes first so parallel batches spread across both
+    models = chain()
     order = models[lead % len(models):] + models[:lead % len(models)]
     return fallback([m.with_structured_output(schema, method="json_schema", strict=True) for m in order])
 
 
 def with_tools(tools):
-    return fallback([m.bind_tools(tools) for m in models])
+    return fallback([m.bind_tools(tools) for m in chain()])

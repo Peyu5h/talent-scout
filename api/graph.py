@@ -1,9 +1,16 @@
 import asyncio
+import os
 from collections import Counter
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from operator import add
+from pathlib import Path
 from typing import Annotated, TypedDict
 
+from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.runtime import Runtime
+from langgraph.store.sqlite.aio import AsyncSqliteStore
 from langgraph.types import Send, interrupt
 from pydantic import ValidationError
 
@@ -42,22 +49,48 @@ class State(TypedDict, total=False):
     notes: Annotated[list[str], add]  # what each node decided, becomes the run notes
 
 
+@dataclass
+class Context:
+    user_id: str = "local"  # whose remembered preferences to read and save
+
+
 class Batch(TypedDict):
     role: str
     index: int
     postings: list[Posting]
 
 
-async def intake(state: State):
+def user(runtime: Runtime[Context]) -> tuple[str, str]:
+    return ("prefs", getattr(runtime.context, "user_id", None) or "local")
+
+
+async def remembered(runtime: Runtime[Context]) -> dict:
+    item = await runtime.store.aget(user(runtime), "market") if runtime.store else None
+    return item.value if item else {}
+
+
+async def intake(state: State, runtime: Runtime[Context]):
     rounds = state.get("rounds", 0)
+    prefs = await remembered(runtime)
     prompt = state["text"]
     if state.get("qa"):
         prompt += "\n\nEarlier questions:\n" + "\n".join(f"Q: {x['q']}\nA: {x['a']}" for x in state["qa"])
+    if prefs:
+        prompt += f"\n\nThis user's last run was in country {prefs['country']}. Use it only to settle a country the request leaves unclear."
     if rounds >= MAX_ROUNDS:
         prompt += "\n\n" + LAST_ROUND
 
     req = await structured(Request).ainvoke([("system", INTAKE), ("human", prompt)])
     req.country = country_code(req.country)
+    used = []
+    # memory fills gaps only, anything said in the request wins
+    if not req.country and country_code(prefs.get("country")):
+        req.country = prefs["country"]
+        used.append(f"country {req.country}")
+    if not req.currency and prefs.get("currency"):
+        req.currency = prefs["currency"]
+        used.append(f"currency {req.currency}")
+    req.currency = req.currency.upper() if req.currency else None
 
     # role and country block the search, so these get asked even after the last round
     blocking = [q for q, missing in [
@@ -72,11 +105,9 @@ async def intake(state: State):
         if role in BROAD and not any(role in q.lower() for q in req.questions):
             req.questions.append(f"What kind of {role} is this? The speciality changes the market a lot.")
         req.questions = req.questions[:3]
-    if req.country:
-        req.currency = (req.currency or CURRENCY[req.country]).upper()
-
     note = f"asking {len(req.questions)} question(s)" if req.questions else f"clear: {req.role} in {req.location or req.country}"
-    return {"request": req, "notes": [note]}
+    notes = [f"used {' and '.join(used)} remembered from earlier runs"] if used else []
+    return {"request": req, "notes": [*notes, note]}
 
 
 def clarify(state: State):
@@ -253,7 +284,7 @@ def aggregate(state: State):
     return {"stats": stats, "notes": notes}
 
 
-async def write(state: State):
+async def write(state: State, runtime: Runtime[Context]):
     req, plan, stats = state["request"], state["plan"], state["stats"]
     role = f"{req.seniority} {req.role}" if req.seniority else req.role
     area = (plan.where.title() if plan.where.islower() else plan.where) if plan.where else f"all of {plan.country.upper()}"
@@ -267,6 +298,10 @@ async def write(state: State):
     )
     seen = len(notes.decisions)
     brief = await compose(stats, state.get("total", 0), role, req.location or area, area, req.seniority, notes)
+    if runtime.store:
+        # the next run can settle an unclear country or currency from these
+        prefs = await remembered(runtime)
+        await runtime.store.aput(user(runtime), "market", {"country": plan.country, "currency": req.currency or prefs.get("currency")})
     return {"brief": brief, "notes": [*brief.notes.decisions[seen:], f"brief written: {brief.outlook.label}, {len(brief.insights)} insights"]}
 
 
@@ -304,7 +339,7 @@ def enough_postings(state: State):
 
 
 def build(checkpointer=None, store=None):
-    g = StateGraph(State)
+    g = StateGraph(State, context_schema=Context)
     g.add_node(intake)
     g.add_node(clarify)
     g.add_node(plan)
@@ -325,3 +360,13 @@ def build(checkpointer=None, store=None):
     g.add_edge("aggregate", "write")
     g.add_edge("write", END)
     return g.compile(checkpointer=checkpointer, store=store).with_config(max_concurrency=PARALLEL)
+
+
+@asynccontextmanager
+async def open_graph(path: str | None = None):
+    # one sqlite file keeps paused runs and user preferences across restarts
+    path = path or os.getenv("DB_PATH", "data/scout.db")
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    async with AsyncSqliteSaver.from_conn_string(path) as saver, AsyncSqliteStore.from_conn_string(path) as store:
+        await store.setup()
+        yield build(saver, store)

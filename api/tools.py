@@ -17,6 +17,7 @@ load_dotenv()
 CACHE = Path(os.getenv("CACHE_DIR", "data/cache"))
 CACHE_TTL = 24 * 3600
 PAGE_SIZE = 50  # adzuna caps results_per_page here
+BACKOFF = 1  # seconds before the first retry, doubled each time
 
 # supported countries and the currency their salaries come back in
 CURRENCY = {
@@ -68,7 +69,7 @@ async def search(country: str, page: int = 1, **params) -> dict:
             if r.status_code != 429 and r.status_code < 500:
                 raise AdzunaError(f"adzuna returned {r.status_code}")
             error = "adzuna rate limit hit" if r.status_code == 429 else f"adzuna returned {r.status_code}"
-        await asyncio.sleep(2**attempt)
+        await asyncio.sleep(BACKOFF * 2**attempt)
     raise AdzunaError(error)
 
 

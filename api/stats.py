@@ -96,8 +96,9 @@ def band(postings: list[Posting], periods: dict[str, str] | None = None) -> dict
     if not raw:
         return None
 
-    # the typical figure decides what a year looks like; if even that is tiny the ads are hourly
-    typical = median(m for _, m in raw)
+    # the upper quartile says what a year looks like even when many ads quote hourly or monthly pay; if even that is tiny the ads are hourly
+    mids = [m for _, m in raw]
+    typical = quantiles(mids, n=4, method="inclusive")[2] if len(mids) > 1 else mids[0]
     typical *= PER_YEAR["hour"] if typical < 500 else 1
     yearly, rescaled = [], Counter()
     for i, m in raw:

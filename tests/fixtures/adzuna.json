@@ -1,0 +1,190 @@
+{
+ "count": 8,
+ "mean": 158401,
+ "results": [
+  {
+   "id": "5998947474",
+   "title": "Data Engineer 1",
+   "company": {
+    "display_name": "MW Partner"
+   },
+   "location": {
+    "display_name": "Balcones, Travis County",
+    "area": [
+     "US",
+     "Texas",
+     "Travis County",
+     "Balcones"
+    ]
+   },
+   "created": "2026-12-10T23:07:44Z",
+   "salary_min": 166400,
+   "salary_max": null,
+   "salary_is_predicted": "0",
+   "contract_time": null,
+   "redirect_url": "https://www.adzuna.com/details/5998947474",
+   "description": "Responsibilities and duties: Build and maintain SQL, Python, and Spark pipelines; validate data for business sign-off. Work with upstream teams like AUP on new sources, schema changes, and data issues. Maintain and enhance Copilot Studio ag"
+  },
+  {
+   "id": "5979277317",
+   "title": "Senior Data Engineer",
+   "company": {
+    "display_name": "onX"
+   },
+   "location": {
+    "display_name": "Austin, Travis County",
+    "area": [
+     "US",
+     "Texas",
+     "Travis County",
+     "Austin"
+    ]
+   },
+   "created": "2026-11-26T02:33:38Z",
+   "salary_min": 146000,
+   "salary_max": 182000,
+   "salary_is_predicted": "0",
+   "contract_time": "full_time",
+   "redirect_url": "https://www.adzuna.com/details/5979277317",
+   "description": "ABOUT onX We\u2019re a team of builders, adventurers, and risk takers using technology to help people confidently explore the outdoors. Driven by our mission to awaken the adventurer inside everyone, we build products that optimize every outdoor"
+  },
+  {
+   "id": "5977866929",
+   "title": "Senior Data Engineer",
+   "company": {
+    "display_name": "Self Financial"
+   },
+   "location": {
+    "display_name": "Austin, Travis County",
+    "area": [
+     "US",
+     "Texas",
+     "Travis County",
+     "Austin"
+    ]
+   },
+   "created": "2026-11-25T00:03:44Z",
+   "salary_min": 155000,
+   "salary_max": 190000,
+   "salary_is_predicted": "0",
+   "contract_time": "full_time",
+   "redirect_url": "https://www.adzuna.com/details/5977866929",
+   "description": "About Self Financial Self Financial is a venture-backed, high-growth FinTech company with a mission to increase economic inclusion and financial resilience by empowering people to build credit and build savings. We challenge the status quo "
+  },
+  {
+   "id": "5972846436",
+   "title": "Senior Data Engineer",
+   "company": {
+    "display_name": "GM"
+   },
+   "location": {
+    "display_name": "Austin, Travis County",
+    "area": [
+     "US",
+     "Texas",
+     "Travis County",
+     "Austin"
+    ]
+   },
+   "created": "2026-11-20T07:43:29Z",
+   "salary_min": 125000,
+   "salary_max": 168650,
+   "salary_is_predicted": "0",
+   "contract_time": "full_time",
+   "redirect_url": "https://www.adzuna.com/details/5972846436",
+   "description": "Job Description This role is categorized as hybrid. This means the successful candidate is expected to report to Austin Technical Center in Austin, TX or GM Global Tech Center in Michigan, MI three times per week, at minimum [or other frequ"
+  },
+  {
+   "id": "5996233762",
+   "title": "Data Engineer",
+   "company": {
+    "display_name": "Charles Schwab"
+   },
+   "location": {
+    "display_name": "Bee Cave, Travis County",
+    "area": [
+     "US",
+     "Texas",
+     "Travis County",
+     "Bee Cave"
+    ]
+   },
+   "created": "2026-12-09T11:10:59Z",
+   "salary_min": 133622.69,
+   "salary_max": 133622.69,
+   "salary_is_predicted": "1",
+   "contract_time": "full_time",
+   "redirect_url": "https://www.adzuna.com/details/5996233762",
+   "description": "At Schwab, you\u2019re empowered to make an impact on your career. Here, innovative thought meets creative problem solving, helping us challenge the status quo and transform the finance industry together. We believe in the importance of in-offic"
+  },
+  {
+   "id": "5993502321",
+   "title": "Data Engineer",
+   "company": {
+    "display_name": "Charles Schwab"
+   },
+   "location": {
+    "display_name": "Bee Cave, Travis County",
+    "area": [
+     "US",
+     "Texas",
+     "Travis County",
+     "Bee Cave"
+    ]
+   },
+   "created": "2026-12-07T11:09:02Z",
+   "salary_min": 135387.08,
+   "salary_max": 135387.08,
+   "salary_is_predicted": "1",
+   "contract_time": "full_time",
+   "redirect_url": "https://www.adzuna.com/details/5993502321",
+   "description": "At Schwab, you\u2019re empowered to make an impact on your career. Here, innovative thought meets creative problem solving, helping us \u201cchallenge the status quo\u201d and transform the finance industry together. We believe in the importance of in-off"
+  },
+  {
+   "id": "5998828141",
+   "title": "Data Engineer",
+   "company": {
+    "display_name": "Software Guidance & Assistance"
+   },
+   "location": {
+    "display_name": "Bee Cave, Travis County",
+    "area": [
+     "US",
+     "Texas",
+     "Travis County",
+     "Bee Cave"
+    ]
+   },
+   "created": "2026-12-10T21:37:17Z",
+   "salary_min": 75762.83,
+   "salary_max": 75762.83,
+   "salary_is_predicted": "1",
+   "contract_time": null,
+   "redirect_url": "https://www.adzuna.com/details/5998828141",
+   "description": "Software Guidance & Assistance, Inc., (SGA), is searching for a Data Engineer for a contract assignment with one of our premier SaaS clients in Austin, TX. This is a hybrid role. This is a short term contract through 2/26/27 for a leave of "
+  },
+  {
+   "id": "5996234336",
+   "title": "Lead Data Engineer",
+   "company": {
+    "display_name": "Elastic"
+   },
+   "location": {
+    "display_name": "Bee Cave, Travis County",
+    "area": [
+     "US",
+     "Texas",
+     "Travis County",
+     "Bee Cave"
+    ]
+   },
+   "created": "2026-12-09T11:11:25Z",
+   "salary_min": 120033.84,
+   "salary_max": 120033.84,
+   "salary_is_predicted": "1",
+   "contract_time": "full_time",
+   "redirect_url": "https://www.adzuna.com/details/5996234336",
+   "description": "Elastic, the Search AI Company, enables everyone to find the answers they need in real time, using all their data, at scale \u2014 unleashing the potential of businesses and people. The Elastic Search AI Platform, used by more than 50% of the Fo"
+  }
+ ]
+}
