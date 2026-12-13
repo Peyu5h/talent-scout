@@ -1,4 +1,22 @@
-import { ArrowRight, ArrowUp, CircleAlert, RotateCcw } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUp,
+  Check,
+  CircleAlert,
+  ClipboardCheck,
+  Dot,
+  Expand,
+  FileText,
+  ListTodo,
+  LoaderCircle,
+  type LucideIcon,
+  Plus,
+  RotateCcw,
+  ScanText,
+  Search,
+  Sigma,
+  Tags,
+} from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Answer } from "../lib/api";
 import { cn, seconds } from "../lib/format";
@@ -6,6 +24,17 @@ import { type Item, type RunState, type Step, working } from "../lib/use-run";
 import { OutlookBadge } from "./brief-view";
 import { PlanCard, PlanSummary } from "./plan-card";
 import { Button, Input, Panel, PanelHead } from "./ui";
+
+const ICONS: Record<string, LucideIcon> = {
+  intake: ScanText,
+  plan: ListTodo,
+  review: ClipboardCheck,
+  fetch: Search,
+  broaden: Expand,
+  analyse: Tags,
+  aggregate: Sigma,
+  write: FileText,
+};
 
 const EXAMPLES = ["Senior backend engineer in London", "Registered nurse in Pune, INR", "Need someone for our shop"];
 
@@ -17,41 +46,63 @@ type Props = {
   onShowBrief: () => void;
 };
 
-function Bubble({ children }: { children: ReactNode }) {
-  return (
-    <div className="max-w-[85%] self-end rounded-lg rounded-br-sm bg-active px-3 py-2 text-sm whitespace-pre-line text-fg">{children}</div>
-  );
+function Prompt({ children }: { children: ReactNode }) {
+  return <div className="rounded-md border border-border bg-subtle px-3 py-2 text-sm whitespace-pre-line text-fg">{children}</div>;
 }
 
 function Activity({ steps, live }: { steps: Step[]; live?: string }) {
   return (
-    <ol className="ml-1 flex flex-col border-l border-border pl-3" aria-live="polite">
-      {steps.map((s, i) => (
-        <li key={i} className="grid grid-cols-[64px_1fr_auto] gap-x-2 py-1">
-          {s.node && <span className="font-mono text-2xs leading-5 text-fg-subtle">{s.node}</span>}
-          <span className={cn("min-w-0 text-sm leading-5 break-words text-fg-muted", !s.node && "col-span-2")}>{s.note}</span>
-          <span className="font-mono text-2xs leading-5 text-fg-subtle tabular-nums">{s.at != null ? seconds(s.at) : ""}</span>
+    <ol className="flex flex-col gap-0.5" aria-live="polite">
+      {steps.map((s, i) => {
+        const Icon = ICONS[s.node ?? ""] ?? Dot;
+        return (
+          <li key={i} className="flex gap-2 rounded-sm px-1 py-0.5 text-xs leading-5 hover:bg-hover">
+            <Icon className="mt-[3px] size-3.5 shrink-0 text-fg-subtle" />
+            <span className="min-w-0 flex-1 break-words text-fg-muted">
+              {s.node && <span className="mr-1.5 font-mono text-fg">{s.node}</span>}
+              {s.note}
+            </span>
+            <span className="font-mono text-2xs leading-5 text-fg-subtle tabular-nums">{s.at != null ? seconds(s.at) : ""}</span>
+          </li>
+        );
+      })}
+      {live && (
+        <li className="flex items-center gap-2 px-1 py-0.5 text-xs leading-5">
+          <LoaderCircle className="size-3.5 shrink-0 animate-spin text-fg-subtle" />
+          <span className="animate-shimmer text-fg">{live}</span>
         </li>
-      ))}
-      {live && <li className="animate-shimmer py-1 text-sm leading-5 text-fg">{live}</li>}
+      )}
     </ol>
   );
 }
 
-function Questions({ questions, onSubmit }: { questions: string[]; onSubmit?: (answers: string[], reply: string) => void }) {
+function Asked({ questions }: { questions: string[] }) {
+  return (
+    <ol className="flex flex-col gap-1 text-sm text-fg">
+      {questions.map((q, i) => (
+        <li key={i} className="flex gap-2">
+          <span className="font-mono text-xs leading-5 text-fg-subtle">{i + 1}</span>
+          {q}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Questions({ questions, onSubmit }: { questions: string[]; onSubmit: (answers: string[], reply: string) => void }) {
   const [answers, setAnswers] = useState(() => questions.map(() => ""));
   const answered = answers.some((a) => a.trim());
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (!answered || !onSubmit) return;
+    if (!answered) return;
     const clean = answers.map((a) => a.trim());
     onSubmit(clean, clean.length === 1 ? clean[0] : clean.map((a, i) => `${i + 1}. ${a || "no answer"}`).join("\n"));
   }
 
   return (
     <Panel>
-      <PanelHead title={onSubmit ? "A few questions first" : "Asked"} meta={onSubmit && "blanks are assumed and noted"} />
+      <PanelHead title="A few questions first" meta="blanks are assumed and noted" />
       <form onSubmit={submit} className="flex flex-col gap-3 p-3">
         {questions.map((q, i) => (
           <div key={i} className="flex flex-col gap-1.5">
@@ -59,24 +110,20 @@ function Questions({ questions, onSubmit }: { questions: string[]; onSubmit?: (a
               <span className="font-mono text-xs leading-5 text-fg-subtle">{i + 1}</span>
               {q}
             </label>
-            {onSubmit && (
-              <Input
-                id={`q${i}`}
-                autoFocus={i === 0}
-                value={answers[i]}
-                maxLength={200}
-                onChange={(e) => setAnswers((prev) => prev.map((a, j) => (j === i ? e.target.value : a)))}
-                className="ml-[18px]"
-              />
-            )}
+            <Input
+              id={`q${i}`}
+              autoFocus={i === 0}
+              value={answers[i]}
+              maxLength={200}
+              onChange={(e) => setAnswers((prev) => prev.map((a, j) => (j === i ? e.target.value : a)))}
+              className="ml-[18px]"
+            />
           </div>
         ))}
-        {onSubmit && (
-          <Button type="submit" variant="primary" size="md" disabled={!answered} className="self-end">
-            Continue
-            <ArrowRight />
-          </Button>
-        )}
+        <Button type="submit" variant="primary" disabled={!answered} className="self-end">
+          Continue
+          <ArrowRight />
+        </Button>
       </form>
     </Panel>
   );
@@ -118,8 +165,8 @@ function Thread({ state, onStart, onResume, onReset, onShowBrief }: Props) {
   items.forEach((item: Item, i) => {
     if (item.kind === "step") return void steps.push(item);
     flush();
-    if (item.kind === "user") blocks.push(<Bubble key={`u${i}`}>{item.text}</Bubble>);
-    else if (item.pause.type === "clarify") blocks.push(<Questions key={`a${i}`} questions={item.pause.questions} />);
+    if (item.kind === "user") blocks.push(<Prompt key={`u${i}`}>{item.text}</Prompt>);
+    else if (item.pause.type === "clarify") blocks.push(<Asked key={`a${i}`} questions={item.pause.questions} />);
     else blocks.push(<PlanSummary key={`a${i}`} plan={item.pause.plan} />);
   });
   flush(phase === "running" ? working(state) : undefined);
@@ -132,17 +179,17 @@ function Thread({ state, onStart, onResume, onReset, onShowBrief }: Props) {
       )}
       {phase === "paused" && pause?.type === "plan" && <PlanCard key={`p${items.length}`} plan={pause.plan} onSubmit={onResume} />}
       {phase === "done" && result && (
-        <Panel>
-          <PanelHead title="Brief ready" meta={`${result.stats.postings} postings analysed`} />
-          <div className="flex flex-col items-start gap-2.5 p-3">
+        <div className="flex flex-col items-start gap-2.5">
+          <p className="text-sm text-fg">{result.brief.summary}</p>
+          <div className="flex items-center gap-2">
             <OutlookBadge outlook={result.brief.outlook} />
-            <p className="text-sm text-fg-muted">{result.brief.summary}</p>
-            <Button className="lg:hidden" onClick={onShowBrief}>
-              Open the brief
-              <ArrowRight />
-            </Button>
+            <span className="text-xs text-fg-muted">{result.stats.postings} postings analysed</span>
           </div>
-        </Panel>
+          <Button className="lg:hidden" onClick={onShowBrief}>
+            Open the brief
+            <ArrowRight />
+          </Button>
+        </div>
       )}
       {phase === "stopped" && (
         <Notice
@@ -167,7 +214,7 @@ function Thread({ state, onStart, onResume, onReset, onShowBrief }: Props) {
 }
 
 export function Chat(props: Props & { className?: string }) {
-  const { state, onStart, className } = props;
+  const { state, onStart, onReset, className } = props;
   const { phase, items } = state;
   const [text, setText] = useState("");
   const [review, setReview] = useState(true);
@@ -188,18 +235,25 @@ export function Chat(props: Props & { className?: string }) {
   }
 
   return (
-    <section className={cn("flex min-h-0 flex-col bg-surface", className)}>
-      <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+    <aside className={cn("flex min-h-0 flex-col bg-surface", className)}>
+      <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border pr-1.5 pl-3">
+        <span className={cn("truncate text-xs font-medium", state.text ? "text-fg" : "text-fg-muted")}>{state.text || "New chat"}</span>
+        <Button variant="ghost" size="xs" className="size-7 px-0" aria-label="New run" title="New run" onClick={onReset} disabled={phase === "idle"}>
+          <Plus />
+        </Button>
+      </header>
+
+      <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-3">
         {phase === "idle" ? (
-          <div className="m-auto flex w-full max-w-[320px] flex-col gap-3">
-            <div className="flex flex-col gap-1">
-              <h2 className="text-base font-medium">Who are you hiring?</h2>
-              <p className="text-sm text-fg-muted">
+          <div className="mt-auto flex flex-col gap-3">
+            <div className="flex flex-col gap-1 px-1">
+              <h2 className="text-sm font-medium">Who are you hiring?</h2>
+              <p className="text-xs text-fg-muted">
                 Describe the role and place. Scout asks if anything is unclear, plans the searches, reads live postings and
                 writes a brief where every number traces back to them.
               </p>
             </div>
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col">
               {EXAMPLES.map((ex) => (
                 <button
                   key={ex}
@@ -208,8 +262,9 @@ export function Chat(props: Props & { className?: string }) {
                     setText(ex);
                     input.current?.focus();
                   }}
-                  className="rounded-md border border-border px-3 py-2 text-left text-sm text-fg-muted transition-colors hover:bg-hover hover:text-fg"
+                  className="flex items-center gap-2 rounded-sm px-1 py-1.5 text-left text-xs text-fg-muted transition-colors hover:bg-hover hover:text-fg"
                 >
+                  <ArrowRight className="size-3.5 text-fg-subtle" />
                   {ex}
                 </button>
               ))}
@@ -220,8 +275,8 @@ export function Chat(props: Props & { className?: string }) {
         )}
       </div>
 
-      <form onSubmit={send} className="shrink-0 border-t border-border p-3">
-        <div className="rounded-lg border border-border-strong transition-[border-color,box-shadow] duration-100 focus-within:border-fg-subtle focus-within:ring-3 focus-within:ring-ring/8">
+      <form onSubmit={send} className="shrink-0 p-2 pt-0">
+        <div className="rounded-lg border border-border-strong bg-surface shadow-ctl transition-[border-color,box-shadow] duration-100 focus-within:border-fg-subtle focus-within:ring-3 focus-within:ring-ring/8">
           <textarea
             id="request"
             ref={input}
@@ -236,19 +291,33 @@ export function Chat(props: Props & { className?: string }) {
             placeholder={
               phase === "paused" ? "Answer above to carry on" : busy ? "Working on it" : phase === "idle" ? "Role, location and anything else that matters" : "Ask about another role"
             }
-            className="block w-full resize-none bg-transparent px-3 pt-2.5 text-sm leading-5 outline-none placeholder:text-fg-subtle"
+            className="block w-full resize-none bg-transparent px-2.5 pt-2 text-sm leading-5 outline-none placeholder:text-fg-subtle"
           />
-          <div className="flex items-center justify-between gap-2 py-2 pr-2 pl-3">
-            <label className="flex items-center gap-1.5 text-xs text-fg-muted select-none">
-              <input type="checkbox" checked={review} disabled={busy} onChange={(e) => setReview(e.target.checked)} className="size-3.5 accent-fg" />
-              Review the plan before searching
-            </label>
-            <Button type="submit" variant="primary" disabled={!valid} aria-label="Run scout" className="size-7 px-0">
-              <ArrowUp />
-            </Button>
+          <div className="flex items-center justify-between gap-2 p-1.5">
+            <button
+              type="button"
+              aria-pressed={review}
+              disabled={busy}
+              onClick={() => setReview((r) => !r)}
+              title="Pause to approve or edit the search plan before anything is fetched"
+              className="inline-flex h-6 items-center gap-1.5 rounded-sm px-1.5 text-xs text-fg-muted transition-colors hover:bg-hover hover:text-fg disabled:opacity-50"
+            >
+              <span className={cn("grid size-3.5 place-items-center rounded-xs border", review ? "border-fg bg-fg text-accent-fg" : "border-border-control")}>
+                {review && <Check className="size-2.5" strokeWidth={3} />}
+              </span>
+              Review plan
+            </button>
+            <button
+              type="submit"
+              disabled={!valid}
+              aria-label="Run scout"
+              className="grid size-6 place-items-center rounded-full bg-accent text-accent-fg transition-colors hover:bg-accent-hover disabled:bg-subtle disabled:text-fg-subtle"
+            >
+              <ArrowUp className="size-3.5" />
+            </button>
           </div>
         </div>
       </form>
-    </section>
+    </aside>
   );
 }

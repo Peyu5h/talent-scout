@@ -1,9 +1,8 @@
-import { Plus } from "lucide-react";
 import { useState } from "react";
 import { BriefView } from "./components/brief-view";
 import { Chat } from "./components/chat";
 import { BriefSkeleton, EmptyState } from "./components/states";
-import { Button, Segmented } from "./components/ui";
+import { Segmented } from "./components/ui";
 import { cn } from "./lib/format";
 import { useRun, working } from "./lib/use-run";
 
@@ -22,33 +21,12 @@ export function App() {
           <span className="text-sm font-semibold">Talent Scout</span>
           <span className="hidden truncate text-sm text-fg-subtle md:inline">Market briefs from live job postings</span>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="lg:hidden">
-            <Segmented<View> value={view} options={[["chat", "Chat"], ["brief", "Brief"]]} onChange={setView} />
-          </div>
-          {phase !== "idle" && (
-            <Button
-              onClick={() => {
-                reset();
-                setView("chat");
-              }}
-            >
-              <Plus />
-              New run
-            </Button>
-          )}
+        <div className="lg:hidden">
+          <Segmented<View> value={view} options={[["chat", "Chat"], ["brief", "Brief"]]} onChange={setView} />
         </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <Chat
-          state={state}
-          onStart={start}
-          onResume={resume}
-          onReset={reset}
-          onShowBrief={() => setView("brief")}
-          className={cn("w-full border-border lg:w-[420px] lg:shrink-0 lg:border-r", view === "brief" && "max-lg:hidden")}
-        />
         <main className={cn("@container min-w-0 flex-1 overflow-y-auto", view === "chat" && "max-lg:hidden")}>
           <div className="mx-auto max-w-[1080px] px-4 py-6 lg:px-8">
             {phase === "done" && result ? (
@@ -62,6 +40,14 @@ export function App() {
             )}
           </div>
         </main>
+        <Chat
+          state={state}
+          onStart={start}
+          onResume={resume}
+          onReset={reset}
+          onShowBrief={() => setView("brief")}
+          className={cn("w-full border-border lg:w-[400px] lg:shrink-0 lg:border-l", view === "brief" && "max-lg:hidden")}
+        />
       </div>
     </div>
   );
