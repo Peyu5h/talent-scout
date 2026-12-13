@@ -123,7 +123,8 @@ def clarify(state: State):
 
 
 def tidy(plan: Plan) -> Plan:
-    titles = (" ".join(t.replace(",", " ").split()).lower() for t in plan.titles)
+    # commas and brackets read as separate titles or literal text on adzuna
+    titles = (" ".join(t.translate(str.maketrans(",()", "   ")).split()).lower() for t in plan.titles)
     plan.titles = list(dict.fromkeys(t for t in titles if t))[:4]
     plan.max_days_old = min(max(plan.max_days_old, 7), 90)
     plan.target = min(max(plan.target, 30), 300)
