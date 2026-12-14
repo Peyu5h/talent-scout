@@ -17,7 +17,11 @@ export function App() {
     <div className="flex h-dvh flex-col overflow-hidden">
       <header className="flex h-12 shrink-0 items-center justify-between gap-3 px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-fg font-mono text-2xs font-semibold text-accent-fg">ts</span>
+          <svg viewBox="0 0 20 20" className="size-5 shrink-0 text-fg" aria-hidden>
+            <rect width="20" height="20" rx="5" fill="currentColor" />
+            <circle cx="10" cy="10" r="5" fill="none" stroke="white" strokeWidth="1.6" />
+            <circle cx="10" cy="10" r="1.8" fill="white" />
+          </svg>
           <span className="text-sm font-semibold">Talent Scout</span>
           <span className="hidden truncate text-sm text-fg-subtle md:inline">Market briefs from live job postings</span>
         </div>
