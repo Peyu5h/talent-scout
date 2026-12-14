@@ -25,6 +25,10 @@ npm run dev             # http://localhost:5173, talks to localhost:8000
 Python 3.13 and Node 20+. Try "Need someone for our shop" to see the questions, or "Senior backend engineer
 in London" for a run that goes straight through.
 
+`samples/` has two real runs, each brief as JSON and Markdown. `clear-senior-backend-london` went straight
+through. `ambiguous-engineer-texas` started as "Need an engineer in Texas", asked which city and which kind
+of engineer (answered Austin and data engineer), and had analytics engineer taken off the plan before fetching.
+
 ## How it works
 
 ```mermaid
