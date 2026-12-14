@@ -4,7 +4,7 @@ import type { Posting } from "../lib/api";
 import { age, cn } from "../lib/format";
 import { Button, Panel, PanelHead } from "./ui";
 
-export type Filter = { label: string; ids: string[] | null };
+export type Filter = { label: string; ids: string[] };
 
 type Props = { postings: Posting[]; offTopic: string[]; currency: string; filter: Filter | null; onClear: () => void };
 
@@ -37,7 +37,7 @@ export function Postings({ postings, offTopic, currency, filter, onClear }: Prop
   const off = useMemo(() => new Set(offTopic), [offTopic]);
 
   const rows = useMemo(() => {
-    const keep = filter?.ids ? new Set(filter.ids) : null;
+    const keep = filter ? new Set(filter.ids) : null;
     // off topic postings sit at the bottom, they are not in the numbers
     return (keep ? postings.filter((p) => keep.has(p.id)) : [...postings]).sort((a, b) => +off.has(a.id) - +off.has(b.id));
   }, [postings, filter, off]);

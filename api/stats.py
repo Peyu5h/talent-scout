@@ -140,7 +140,6 @@ def salary(postings: list[Posting], currency: str, periods: dict[str, str] | Non
         "period": "year",
         "disclosed": len(shown),
         "disclosed_share": round(len(shown) / len(postings), 2) if postings else 0,
-        "disclosed_ids": [p.id for p in shown],
         "advertised": band(distinct, periods),
         "estimated": band(estimated),
     }
@@ -193,6 +192,7 @@ def summarize(postings: list[Posting], tags: dict[str, Tag], currency: str, focu
     # the model reads years of experience and roman numerals, the title regex is the backup
     seniority = {p.id: (tags[p.id].seniority if p.id in tags else None) or level(p.title) for p in postings}
     periods = {t.id: t.pay_period for t in tagged if t.pay_period}
+    listed = [t.id for t in tagged if t.skills]
     out = {
         "postings": len(postings),
         "tagged": len(tagged),
@@ -200,7 +200,8 @@ def summarize(postings: list[Posting], tags: dict[str, Tag], currency: str, focu
         "employers": employers(postings),
         "salary": salary(postings, currency, periods),
         # adzuna cuts descriptions at 500 characters, so shares are out of the postings that list any skill
-        "with_skills": sum(bool(t.skills) for t in tagged),
+        "with_skills": len(listed),
+        "with_skills_ids": listed,
         "skills": skills({t.id: t.skills for t in tagged if t.skills}),
     }
     if focus:

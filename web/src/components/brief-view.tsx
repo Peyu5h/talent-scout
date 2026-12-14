@@ -58,9 +58,15 @@ export function BriefView({ result }: { result: Done }) {
     if (next) requestAnimationFrame(() => document.getElementById("postings")?.scrollIntoView({ behavior: "smooth" }));
   }
 
-  // a fact without ids covers every posting, so the table shows them all
+  // a fact without ids covers every analysed posting, so the off topic ones drop out
+  const off = new Set(result.off_topic);
   const byFacts = (label: string, cited: Fact[]) =>
-    show({ label, ids: cited.length && cited.every((f) => f.ids.length) ? [...new Set(cited.flatMap((f) => f.ids))] : null });
+    show({
+      label,
+      ids: cited.length && cited.every((f) => f.ids.length)
+        ? [...new Set(cited.flatMap((f) => f.ids))]
+        : result.postings.filter((p) => !off.has(p.id)).map((p) => p.id),
+    });
 
   const name = slug(brief.role, "in", brief.location);
 

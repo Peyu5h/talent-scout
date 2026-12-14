@@ -35,7 +35,7 @@ def facts(stats: dict, total: int, area: str) -> list[Fact]:
         add(f"{pct(r['last_7'])} were posted in the last 7 days and {pct(r['last_30'])} in the last 30, median age {r['median_age_days']} days", r["dated"])
     if e := stats["employers"]["top"]:
         add(f"{stats['employers']['distinct']} different employers; most active: " + ", ".join(f"{x['name']} ({x['postings']})" for x in e), n)
-    add(f"{pay['disclosed']} of {n} postings ({pct(pay['disclosed_share'])}) advertise pay", n, ids=pay.get("disclosed_ids", []))
+    add(f"{pay['disclosed']} of {n} postings ({pct(pay['disclosed_share'])}) advertise pay", n)
     if b := pay["advertised"]:
         add(f"advertised pay across {b['postings']} distinct ads, repeats at the same pay counted once: {pay_line(b, cur)}", b["postings"], ids=b["ids"])
     if b := pay["estimated"]:
@@ -46,7 +46,7 @@ def facts(stats: dict, total: int, area: str) -> list[Fact]:
                 add(f"{f['level']} postings only, {kind} across {b['postings']}: {pay_line(b, cur)}", b["postings"], "low" if "estimates" in kind else None, b["ids"])
     if sk := stats["skills"]:
         k = stats["with_skills"]
-        add(f"skills asked for, out of {k} postings that list any: " + ", ".join(f"{s['skill']} {s['postings']} ({pct(s['share'])})" for s in sk[:12]), k)
+        add(f"skills asked for, out of {k} postings that list any: " + ", ".join(f"{s['skill']} {s['postings']} ({pct(s['share'])})" for s in sk[:12]), k, ids=stats["with_skills_ids"])
     return out
 
 
@@ -136,7 +136,9 @@ async def compose(stats: dict, total: int, role: str, place: str, area: str, sen
             notes.decisions.append(f"dropped an insight that could not be traced to the facts: {i.finding}")
             continue
         weakest = min(cited, key=lambda f: (RANK[f.confidence], f.postings))
-        insights.append(Insight(finding=unref(i.finding), confidence=weakest.confidence, postings=min(f.postings for f in cited), facts=[f.id for f in cited]))
+        # every posting its facts were worked out from, a fact without ids covers them all
+        behind = stats["postings"] if any(not f.ids for f in cited) else len(set().union(*(f.ids for f in cited)))
+        insights.append(Insight(finding=unref(i.finding), confidence=weakest.confidence, postings=behind, facts=[f.id for f in cited]))
 
     summary = unref(draft.summary)
     if numbers(summary) - known:
