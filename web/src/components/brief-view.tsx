@@ -6,7 +6,7 @@ import { Bars } from "./bars";
 import { Facts, Insights } from "./insights";
 import { type Filter, Postings } from "./postings";
 import { RunNotes } from "./run-notes";
-import { Button, Panel, PanelHead } from "./ui";
+import { Button, Section } from "./ui";
 
 const OUTLOOK = {
   Favourable: { icon: CircleCheck, tone: "border-good-border bg-good-subtle text-good-text" },
@@ -26,12 +26,12 @@ export function OutlookBadge({ outlook }: { outlook: Outlook }) {
 
 function Stat({ label, value, sub, note }: { label: string; value: string; sub: string; note?: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 px-4 py-3">
+    <div className="flex min-w-0 flex-col gap-1 pr-4 @2xl:border-l @2xl:border-border @2xl:px-5 @2xl:first:border-l-0 @2xl:first:pl-0">
       <span className="flex items-center gap-1.5 text-xs text-fg-muted">
         {label}
         {note && <span className="rounded-xs border border-border-strong px-1 text-2xs text-fg-muted">{note}</span>}
       </span>
-      <span className="text-lg font-semibold tracking-tight @2xl:text-xl">{value}</span>
+      <span className="text-lg font-semibold tracking-tight tabular-nums @2xl:text-xl">{value}</span>
       <span className="truncate text-xs text-fg-subtle">{sub}</span>
     </div>
   );
@@ -71,14 +71,14 @@ export function BriefView({ result }: { result: Done }) {
   const name = slug(brief.role, "in", brief.location);
 
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex flex-col gap-3">
+    <div className="flex flex-col gap-10">
+      <header className="flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold">
-              {title} <span className="text-fg-subtle">in {brief.location}</span>
+              {title} <span className="font-normal text-fg-subtle">in {brief.location}</span>
             </h1>
-            <p className="mt-0.5 text-xs text-fg-muted">
+            <p className="mt-1 text-xs text-fg-muted">
               Pay in {brief.currency} per year, {plural(stats.postings, "posting")} from Adzuna
             </p>
           </div>
@@ -102,7 +102,7 @@ export function BriefView({ result }: { result: Done }) {
         </div>
       </header>
 
-      <Panel className="grid grid-cols-2 gap-px overflow-hidden bg-border @2xl:grid-cols-4 [&>*]:bg-surface">
+      <div className="grid grid-cols-2 gap-y-5 border-y border-border py-5 @2xl:grid-cols-4">
         <Stat
           label="Postings analysed"
           value={stats.postings.toLocaleString("en")}
@@ -124,9 +124,9 @@ export function BriefView({ result }: { result: Done }) {
           value={pct(pay.disclosed_share)}
           sub={`${pay.disclosed} of ${stats.postings} postings`}
         />
-      </Panel>
+      </div>
 
-      <div className="grid gap-4 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="grid gap-10 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Insights
           insights={brief.insights}
           active={fact}
@@ -134,39 +134,37 @@ export function BriefView({ result }: { result: Done }) {
           onPostings={(i) => byFacts(`Insight ${i + 1}: ${brief.insights[i].facts.join(", ")}`, brief.facts.filter((f) => brief.insights[i].facts.includes(f.id)))}
         />
 
-        <Panel className="self-start">
-          <PanelHead title="Recommendation" />
+        <Section title="Recommendation" className="self-start">
           <dl className="flex flex-col divide-y divide-border">
-            <div className="flex flex-col gap-1 px-4 py-3">
+            <div className="flex flex-col gap-1 py-3">
               <dt className="text-xs text-fg-muted">Post as</dt>
               <dd className="text-base font-medium">{rec.title}</dd>
             </div>
-            <div className="flex flex-col gap-1 px-4 py-3">
+            <div className="flex flex-col gap-1 py-3">
               <dt className="text-xs text-fg-muted">Salary band</dt>
-              <dd className="text-base font-medium">
+              <dd className="text-base font-medium tabular-nums">
                 {rec.salary_low && rec.salary_high
                   ? `${money(rec.salary_low, brief.currency)} to ${money(rec.salary_high)}`
                   : "No band, too few postings show pay"}
               </dd>
               <dd className="text-xs text-fg-subtle">{rec.salary_basis}</dd>
             </div>
-            <div className="flex flex-col gap-2 px-4 py-3">
+            <div className="flex flex-col gap-2 py-3">
               <dt className="text-xs text-fg-muted">Ask for</dt>
               <dd className="flex flex-wrap gap-1.5">
                 {rec.skills.map((s) => (
-                  <span key={s} className="inline-flex h-6 items-center rounded-sm border border-border-strong px-2 text-xs">
+                  <span key={s} className="inline-flex h-6 items-center rounded-sm bg-subtle px-2 text-xs text-fg">
                     {s}
                   </span>
                 ))}
               </dd>
             </div>
           </dl>
-        </Panel>
+        </Section>
       </div>
 
-      <div className="grid gap-4 @3xl:grid-cols-2">
-        <Panel>
-          <PanelHead title="Skills asked for" meta={`share of ${stats.with_skills} postings that list skills`} />
+      <div className="grid gap-10 @3xl:grid-cols-2">
+        <Section title="Skills asked for" meta={`share of ${stats.with_skills} postings that list skills`}>
           {stats.skills.length ? (
             <Bars
               track
@@ -183,11 +181,10 @@ export function BriefView({ result }: { result: Done }) {
               }))}
             />
           ) : (
-            <p className="px-4 py-6 text-sm text-fg-muted">No skills could be read from these postings.</p>
+            <p className="py-6 text-sm text-fg-muted">No skills could be read from these postings.</p>
           )}
-        </Panel>
-        <Panel className="self-start">
-          <PanelHead title="Most active employers" meta={`${stats.employers.distinct} hiring in total`} />
+        </Section>
+        <Section title="Most active employers" meta={`${stats.employers.distinct} hiring in total`} className="self-start">
           <Bars
             max={stats.employers.top[0]?.postings ?? 0}
             rows={stats.employers.top.map((e) => ({
@@ -197,7 +194,7 @@ export function BriefView({ result }: { result: Done }) {
               title: `${e.name}: ${plural(e.postings, "posting")}`,
             }))}
           />
-        </Panel>
+        </Section>
       </div>
 
       <Facts facts={brief.facts} active={fact} onFact={pick} onPostings={(f) => byFacts(f.id, [f])} />

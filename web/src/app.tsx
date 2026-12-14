@@ -15,7 +15,7 @@ export function App() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
-      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4">
+      <header className="flex h-12 shrink-0 items-center justify-between gap-3 px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="grid size-5 shrink-0 place-items-center rounded-sm bg-fg font-mono text-2xs font-semibold text-accent-fg">ts</span>
           <span className="text-sm font-semibold">Talent Scout</span>
@@ -26,19 +26,19 @@ export function App() {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        <main className={cn("@container min-w-0 flex-1 overflow-y-auto", view === "chat" && "max-lg:hidden")}>
-          <div className="mx-auto max-w-[1080px] px-4 py-6 lg:px-8">
-            {phase === "done" && result ? (
+      <div className="flex min-h-0 flex-1 gap-2 px-2 pb-2">
+        <main className={cn("@container min-w-0 flex-1 overflow-y-auto rounded-xl border border-border bg-surface", view === "chat" && "max-lg:hidden")}>
+          {phase === "done" && result ? (
+            <div className="mx-auto max-w-[1040px] px-5 py-6 lg:px-10 lg:py-9">
               <BriefView result={result} />
-            ) : phase === "running" ? (
-              <BriefSkeleton label={working(state)} />
-            ) : phase === "paused" ? (
-              <BriefSkeleton label="Waiting for your answer in the chat" />
-            ) : (
-              <EmptyState />
-            )}
-          </div>
+            </div>
+          ) : phase === "running" || phase === "paused" ? (
+            <div className="mx-auto max-w-[1040px] px-5 py-6 lg:px-10 lg:py-9">
+              <BriefSkeleton label={phase === "paused" ? "Waiting for your answer in the chat" : working(state)} />
+            </div>
+          ) : (
+            <EmptyState />
+          )}
         </main>
         <Chat
           state={state}
@@ -46,7 +46,7 @@ export function App() {
           onResume={resume}
           onReset={reset}
           onShowBrief={() => setView("brief")}
-          className={cn("w-full border-border lg:w-[400px] lg:shrink-0 lg:border-l", view === "brief" && "max-lg:hidden")}
+          className={cn("w-full rounded-xl border border-border lg:w-[380px] lg:shrink-0", view === "brief" && "max-lg:hidden")}
         />
       </div>
     </div>

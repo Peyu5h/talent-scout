@@ -7,7 +7,7 @@ type Props = { rows: Bar[]; max: number; track?: boolean; active?: string | null
 // one series, so one ink: a neutral bar per row, the number at its tip, the rest on hover and in the row itself
 export function Bars({ rows, max, track, active, onSelect }: Props) {
   return (
-    <ul className="flex flex-col py-1">
+    <ul className="flex flex-col py-1.5">
       {rows.map((r) => {
         const width = max ? Math.max((r.value / max) * 100, 1.5) : 0;
         const on = active === r.label;
@@ -18,7 +18,7 @@ export function Bars({ rows, max, track, active, onSelect }: Props) {
               {...(onSelect ? { type: "button" as const, onClick: () => onSelect(r.label), "aria-pressed": on } : {})}
               title={r.title}
               className={cn(
-                "group grid h-7 w-full grid-cols-[minmax(0,9rem)_1fr_3rem] items-center gap-3 px-4 text-left transition-colors",
+                "group -mx-2 grid h-7 w-[calc(100%+1rem)] grid-cols-[minmax(0,9rem)_1fr_3rem] items-center gap-3 rounded-sm px-2 text-left transition-colors",
                 onSelect && "hover:bg-hover",
                 on && "bg-active",
               )}

@@ -47,7 +47,7 @@ type Props = {
 };
 
 function Prompt({ children }: { children: ReactNode }) {
-  return <div className="rounded-md border border-border bg-subtle px-3 py-2 text-sm whitespace-pre-line text-fg">{children}</div>;
+  return <div className="max-w-[88%] self-end rounded-lg bg-subtle px-3 py-2 text-sm whitespace-pre-line text-fg">{children}</div>;
 }
 
 function Activity({ steps, live }: { steps: Step[]; live?: string }) {
@@ -179,12 +179,13 @@ function Thread({ state, onStart, onResume, onReset, onShowBrief }: Props) {
       )}
       {phase === "paused" && pause?.type === "plan" && <PlanCard key={`p${items.length}`} plan={pause.plan} onSubmit={onResume} />}
       {phase === "done" && result && (
-        <div className="flex flex-col items-start gap-2.5">
-          <p className="text-sm text-fg">{result.brief.summary}</p>
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm text-fg">The brief is ready.</p>
           <div className="flex items-center gap-2">
             <OutlookBadge outlook={result.brief.outlook} />
             <span className="text-xs text-fg-muted">{result.stats.postings} postings analysed</span>
           </div>
+          <p className="text-sm text-fg-muted">{result.brief.outlook.reason}</p>
           <Button className="lg:hidden" onClick={onShowBrief}>
             Open the brief
             <ArrowRight />
@@ -234,90 +235,97 @@ export function Chat(props: Props & { className?: string }) {
     setText("");
   }
 
+  const composer = (
+    <form onSubmit={send} className="w-full">
+      <div className="rounded-lg border border-border-strong bg-surface shadow-ctl transition-[border-color,box-shadow] duration-100 focus-within:border-fg-subtle focus-within:ring-3 focus-within:ring-ring/8">
+        <textarea
+          id="request"
+          ref={input}
+          rows={2}
+          maxLength={500}
+          value={text}
+          disabled={busy}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
+          }}
+          placeholder={
+            phase === "paused" ? "Answer above to carry on" : busy ? "Working on it" : phase === "idle" ? "Role, location and anything else that matters" : "Ask about another role"
+          }
+          className="block w-full resize-none bg-transparent px-3 pt-2.5 text-sm leading-5 outline-none placeholder:text-fg-subtle"
+        />
+        <div className="flex items-center justify-between gap-2 p-1.5 pl-2">
+          <button
+            type="button"
+            aria-pressed={review}
+            disabled={busy}
+            onClick={() => setReview((r) => !r)}
+            title="Pause to approve or edit the search plan before anything is fetched"
+            className="inline-flex h-6 items-center gap-1.5 rounded-sm px-1 text-xs text-fg-muted transition-colors hover:text-fg disabled:opacity-50"
+          >
+            <span className={cn("grid size-3.5 place-items-center rounded-xs border", review ? "border-fg bg-fg text-accent-fg" : "border-border-control")}>
+              {review && <Check className="size-2.5" strokeWidth={3} />}
+            </span>
+            Review plan
+          </button>
+          <button
+            type="submit"
+            disabled={!valid}
+            aria-label="Run scout"
+            className="grid size-7 place-items-center rounded-md bg-accent text-accent-fg transition-colors hover:bg-accent-hover disabled:bg-subtle disabled:text-fg-subtle"
+          >
+            <ArrowUp className="size-4" />
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+
   return (
-    <aside className={cn("flex min-h-0 flex-col bg-surface", className)}>
-      <header className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border pr-1.5 pl-3">
-        <span className={cn("truncate text-xs font-medium", state.text ? "text-fg" : "text-fg-muted")}>{state.text || "New chat"}</span>
+    <aside className={cn("flex min-h-0 flex-col overflow-hidden bg-surface", className)}>
+      <header className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border pr-2 pl-4">
+        <span className={cn("truncate text-sm font-medium", state.text ? "text-fg" : "text-fg-muted")}>{state.text || "New brief"}</span>
         <Button variant="ghost" size="xs" className="size-7 px-0" aria-label="New run" title="New run" onClick={onReset} disabled={phase === "idle"}>
           <Plus />
         </Button>
       </header>
 
-      <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-3">
-        {phase === "idle" ? (
-          <div className="mt-auto flex flex-col gap-3">
-            <div className="flex flex-col gap-1 px-1">
-              <h2 className="text-sm font-medium">Who are you hiring?</h2>
-              <p className="text-xs text-fg-muted">
-                Describe the role and place. Scout asks if anything is unclear, plans the searches, reads live postings and
-                writes a brief where every number traces back to them.
-              </p>
+      {phase === "idle" ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6">
+          <div className="my-auto flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <h2 className="text-lg font-medium">Who are you hiring?</h2>
+              <p className="text-sm text-pretty text-fg-muted">Describe the role and the place. Scout asks if anything is unclear, then reads live postings.</p>
             </div>
-            <div className="flex flex-col">
-              {EXAMPLES.map((ex) => (
-                <button
-                  key={ex}
-                  type="button"
-                  onClick={() => {
-                    setText(ex);
-                    input.current?.focus();
-                  }}
-                  className="flex items-center gap-2 rounded-sm px-1 py-1.5 text-left text-xs text-fg-muted transition-colors hover:bg-hover hover:text-fg"
-                >
-                  <ArrowRight className="size-3.5 text-fg-subtle" />
-                  {ex}
-                </button>
-              ))}
+            {composer}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs text-fg-subtle">Try</span>
+              <div className="flex flex-wrap gap-1.5">
+                {EXAMPLES.map((ex) => (
+                  <button
+                    key={ex}
+                    type="button"
+                    onClick={() => {
+                      setText(ex);
+                      input.current?.focus();
+                    }}
+                    className="inline-flex h-7 items-center rounded-md border border-border px-2.5 text-xs text-fg-muted transition-colors hover:border-border-strong hover:bg-subtle hover:text-fg"
+                  >
+                    {ex}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        ) : (
-          <Thread {...props} />
-        )}
-      </div>
-
-      <form onSubmit={send} className="shrink-0 p-2 pt-0">
-        <div className="rounded-lg border border-border-strong bg-surface shadow-ctl transition-[border-color,box-shadow] duration-100 focus-within:border-fg-subtle focus-within:ring-3 focus-within:ring-ring/8">
-          <textarea
-            id="request"
-            ref={input}
-            rows={2}
-            maxLength={500}
-            value={text}
-            disabled={busy}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
-            }}
-            placeholder={
-              phase === "paused" ? "Answer above to carry on" : busy ? "Working on it" : phase === "idle" ? "Role, location and anything else that matters" : "Ask about another role"
-            }
-            className="block w-full resize-none bg-transparent px-2.5 pt-2 text-sm leading-5 outline-none placeholder:text-fg-subtle"
-          />
-          <div className="flex items-center justify-between gap-2 p-1.5">
-            <button
-              type="button"
-              aria-pressed={review}
-              disabled={busy}
-              onClick={() => setReview((r) => !r)}
-              title="Pause to approve or edit the search plan before anything is fetched"
-              className="inline-flex h-6 items-center gap-1.5 rounded-sm px-1.5 text-xs text-fg-muted transition-colors hover:bg-hover hover:text-fg disabled:opacity-50"
-            >
-              <span className={cn("grid size-3.5 place-items-center rounded-xs border", review ? "border-fg bg-fg text-accent-fg" : "border-border-control")}>
-                {review && <Check className="size-2.5" strokeWidth={3} />}
-              </span>
-              Review plan
-            </button>
-            <button
-              type="submit"
-              disabled={!valid}
-              aria-label="Run scout"
-              className="grid size-6 place-items-center rounded-full bg-accent text-accent-fg transition-colors hover:bg-accent-hover disabled:bg-subtle disabled:text-fg-subtle"
-            >
-              <ArrowUp className="size-3.5" />
-            </button>
           </div>
         </div>
-      </form>
+      ) : (
+        <>
+          <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
+            <Thread {...props} />
+          </div>
+          <div className="shrink-0 px-3 pb-3">{composer}</div>
+        </>
+      )}
     </aside>
   );
 }

@@ -1,6 +1,6 @@
 import type { Fact, Insight } from "../lib/api";
 import { cn, plural } from "../lib/format";
-import { ConfidenceTag, FactId, Panel, PanelHead } from "./ui";
+import { ConfidenceTag, FactId, Section } from "./ui";
 
 type Props = { insights: Insight[]; active: string | null; onFact: (id: string) => void; onPostings: (i: number) => void };
 
@@ -20,12 +20,11 @@ function Count({ n, onClick }: { n: number; onClick: () => void }) {
 
 export function Insights({ insights, active, onFact, onPostings }: Props) {
   return (
-    <Panel>
-      <PanelHead title="Insights" meta={`${insights.length} findings, each tied to the facts below`} />
+    <Section title="Insights" meta={`${insights.length} findings, each tied to the facts below`}>
       {insights.length ? (
         <ol className="divide-y divide-border">
           {insights.map((ins, i) => (
-            <li key={i} className="grid grid-cols-[20px_1fr] gap-x-2 px-4 py-3">
+            <li key={i} className="grid grid-cols-[20px_1fr] gap-x-2 py-3.5">
               <span className="font-mono text-xs leading-5 text-fg-subtle tabular-nums">{i + 1}</span>
               <div className="flex flex-col gap-2">
                 <p className="text-sm leading-5 text-pretty text-fg">{ins.finding}</p>
@@ -43,9 +42,9 @@ export function Insights({ insights, active, onFact, onPostings }: Props) {
           ))}
         </ol>
       ) : (
-        <p className="px-4 py-6 text-sm text-fg-muted">Too little data for findings. The facts below are what the postings show.</p>
+        <p className="py-6 text-sm text-fg-muted">Too little data for findings. The facts below are what the postings show.</p>
       )}
-    </Panel>
+    </Section>
   );
 }
 
@@ -53,16 +52,16 @@ type FactsProps = { facts: Fact[]; active: string | null; onFact: (id: string) =
 
 export function Facts({ facts, active, onFact, onPostings }: FactsProps) {
   return (
-    <Panel>
-      <PanelHead title="Facts" meta="computed in code from the postings, the brief may only quote these" />
+    <Section title="Facts" meta="computed in code from the postings, the brief may only quote these">
       <ul className="divide-y divide-border">
         {facts.map((f) => (
           <li
             key={f.id}
             id={`fact-${f.id}`}
             className={cn(
-              "grid scroll-mt-20 grid-cols-[36px_1fr] items-start gap-x-3 gap-y-1 px-4 py-2.5 transition-colors @2xl:grid-cols-[36px_1fr_auto]",
-              active === f.id && "bg-subtle shadow-[inset_2px_0_0_var(--color-fg)]",
+              "grid scroll-mt-20 grid-cols-[36px_1fr] items-start gap-x-3 gap-y-1 py-2.5 transition-colors @2xl:grid-cols-[36px_1fr_auto]",
+              // the tint reaches past the text without moving the row lines
+              active === f.id && "bg-subtle shadow-[-12px_0_0_0_var(--color-subtle),12px_0_0_0_var(--color-subtle)]",
             )}
           >
             <span className="justify-self-start">
@@ -78,6 +77,6 @@ export function Facts({ facts, active, onFact, onPostings }: FactsProps) {
           </li>
         ))}
       </ul>
-    </Panel>
+    </Section>
   );
 }

@@ -27,8 +27,8 @@ function List({ items, mono }: { items: string[]; mono?: boolean }) {
 
 export function RunNotes({ notes, run }: { notes: Brief["notes"]; run: string }) {
   return (
-    <details className="group rounded-lg border border-border bg-surface">
-      <summary className="flex h-10 list-none items-center gap-2 px-4 select-none hover:bg-hover [&::-webkit-details-marker]:hidden">
+    <details className="group border-y border-border">
+      <summary className="-mx-2 flex h-11 list-none items-center gap-2 rounded-sm px-2 select-none hover:bg-hover [&::-webkit-details-marker]:hidden">
         <ChevronRight className="size-3.5 text-fg-subtle transition-transform group-open:rotate-90" />
         <span className="text-sm font-medium">Run notes</span>
         <span className="truncate text-xs text-fg-subtle">
@@ -36,7 +36,7 @@ export function RunNotes({ notes, run }: { notes: Brief["notes"]; run: string })
         </span>
         <span className="ml-auto hidden font-mono text-2xs text-fg-subtle @xl:block">{run}</span>
       </summary>
-      <div className="flex flex-col gap-5 border-t border-border p-4">
+      <div className="flex flex-col gap-5 border-t border-border py-5">
         <Section title="Questions asked">
           {notes.questions.length ? (
             <dl className="flex flex-col gap-2">

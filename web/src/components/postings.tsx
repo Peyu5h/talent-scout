@@ -2,7 +2,7 @@ import { ExternalLink, X } from "lucide-react";
 import { useMemo } from "react";
 import type { Posting } from "../lib/api";
 import { age, cn } from "../lib/format";
-import { Button, Panel, PanelHead } from "./ui";
+import { Button, Section } from "./ui";
 
 export type Filter = { label: string; ids: string[] };
 
@@ -43,12 +43,13 @@ export function Postings({ postings, offTopic, currency, filter, onClear }: Prop
   }, [postings, filter, off]);
 
   return (
-    <Panel id="postings" className="scroll-mt-16">
-      <PanelHead
-        title="Postings"
-        meta={filter ? `${rows.length} of ${postings.length}` : `${postings.length} fetched${off.size ? `, ${off.size} off topic and left out of the numbers` : ""}`}
-      >
-        {filter && (
+    <Section
+      id="postings"
+      className="scroll-mt-6"
+      title="Postings"
+      meta={filter ? `${rows.length} of ${postings.length}` : `${postings.length} fetched${off.size ? `, ${off.size} off topic and left out of the numbers` : ""}`}
+      action={
+        filter && (
           <span className="flex items-center gap-1.5">
             <span className="inline-flex h-6 items-center gap-1 rounded-sm border border-border-strong bg-subtle pr-0.5 pl-2 text-xs">
               {filter.label}
@@ -65,22 +66,23 @@ export function Postings({ postings, offTopic, currency, filter, onClear }: Prop
               Show all
             </Button>
           </span>
-        )}
-      </PanelHead>
+        )
+      }
+    >
       <div className="max-h-[560px] overflow-auto">
         <table className="w-full table-fixed border-collapse text-left text-sm">
           <thead className="sticky top-0 z-[1] bg-surface text-xs text-fg-muted shadow-[inset_0_-1px_0_var(--color-border)]">
             <tr>
-              <th className="py-2 pr-3 pl-4 font-medium">Role</th>
+              <th className="py-2 pr-3 font-medium">Role</th>
               <th className="w-[116px] px-3 py-2 text-right font-medium @xl:w-[210px]">Pay, {currency}</th>
               <th className="hidden w-[84px] px-3 py-2 text-right font-medium @xl:table-cell">Posted</th>
-              <th className="hidden w-10 py-2 pr-4 @xl:table-cell" aria-label="Link" />
+              <th className="hidden w-8 py-2 @xl:table-cell" aria-label="Link" />
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {rows.map((p) => (
-              <tr key={p.id} className={cn("group transition-colors hover:bg-subtle", off.has(p.id) && "text-fg-subtle")}>
-                <td className="py-2 pr-3 pl-4">
+              <tr key={p.id} className={cn("group", off.has(p.id) && "text-fg-subtle")}>
+                <td className="py-2.5 pr-3">
                   <a
                     href={p.url ?? undefined}
                     target="_blank"
@@ -99,16 +101,16 @@ export function Postings({ postings, offTopic, currency, filter, onClear }: Prop
                     )}
                   </span>
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums @xl:whitespace-nowrap">
+                <td className="px-3 py-2.5 text-right tabular-nums @xl:whitespace-nowrap">
                   <Pay p={p} />
                 </td>
                 <td
-                  className="hidden px-3 py-2 text-right text-xs whitespace-nowrap text-fg-muted tabular-nums @xl:table-cell"
+                  className="hidden px-3 py-2.5 text-right text-xs whitespace-nowrap text-fg-muted tabular-nums @xl:table-cell"
                   title={p.created ? new Date(p.created).toLocaleDateString("en-GB", { dateStyle: "medium" }) : undefined}
                 >
                   {age(p.created)}
                 </td>
-                <td className="hidden py-2 pr-4 text-right @xl:table-cell">
+                <td className="hidden py-2.5 text-right @xl:table-cell">
                   {p.url && (
                     <a
                       href={p.url}
@@ -125,15 +127,15 @@ export function Postings({ postings, offTopic, currency, filter, onClear }: Prop
             ))}
           </tbody>
         </table>
-        {!rows.length && <p className="px-4 py-6 text-sm text-fg-muted">No postings match this filter.</p>}
+        {!rows.length && <p className="py-6 text-sm text-fg-muted">No postings match this filter.</p>}
       </div>
-      <footer className="border-t border-border px-4 py-2 text-2xs text-fg-subtle">
+      <footer className="border-t border-border pt-2.5 text-2xs text-fg-subtle">
         Jobs by{" "}
         <a href="https://www.adzuna.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-fg">
           Adzuna
         </a>
         . Each title opens the original ad, pay marked est. is Adzuna's own estimate.
       </footer>
-    </Panel>
+    </Section>
   );
 }

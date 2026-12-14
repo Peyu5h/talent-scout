@@ -55,6 +55,22 @@ export function PanelHead({ title, meta, children }: { title: ReactNode; meta?: 
   );
 }
 
+// a titled block of the brief: a hairline under the heading instead of a box
+export function Section({ title, meta, action, className, children, ...props }: Omit<ComponentProps<"section">, "title"> & { title: ReactNode; meta?: ReactNode; action?: ReactNode }) {
+  return (
+    <section className={cn("flex min-w-0 flex-col", className)} {...props}>
+      <header className="flex min-h-8 items-end justify-between gap-3 border-b border-border pb-2">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 className="shrink-0 text-sm font-medium text-fg">{title}</h2>
+          {meta && <span className="truncate text-xs text-fg-subtle">{meta}</span>}
+        </div>
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
+
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("animate-shimmer rounded-sm bg-track", className)} />;
 }
